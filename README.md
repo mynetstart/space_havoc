@@ -16,6 +16,7 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 
 - **Quick Play** — Terus cari pemain awam menggunakan alien yang dipilih. Tukar watak melalui Aliens sebelum bermain. Pelayan memilih arena secara rawak. Apabila empat orang masuk, perlawanan terus bermula. Jika selepas enam saat masih ada tempat kosong, bot mengisinya. Tekan Cancel untuk keluar semasa menunggu. Play Again mencari kumpulan baharu.
 - **Kamera dan radar** — Kamera ikut watak anda selepas kiraan mula. Lingkaran putih pada radar menandakan kedudukan anda. Berlindung di belakang penghadang untuk memintas lontaran lawan. Cakera yang berpatah balik boleh menembusi penghadang.
+- **Pratonton watak** — Dalam menu Aliens, seret watak ke kiri atau kanan untuk melihatnya dari sudut lain. Dengan papan kekunci, fokus pada watak dan tekan anak panah kiri atau kanan.
 - **Animasi** — Pilih Settings → Effects Low untuk mengurangkan zarah, gegaran dan gerakan kamera.
 - **Hos** — Pilih Friends → Create Room, pilih alien dan arena, kemudian tekan Create Room. Kongsi kod enam aksara atau gunakan Copy link. Tunggu rakan masuk sebelum menekan START.
 - **Rakan** — Buka pautan jemputan atau pilih Friends → Join Room. Pilih alien, tekan READY dan sahkan kod bilik.
@@ -51,7 +52,7 @@ Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimp
 - Perlawanan sentiasa dalam talian dan diteruskan ketika menu jeda dibuka.
 - Bilik disimpan dalam memori. Bilik kosong dibersihkan dan lobi tanpa perlawanan ditutup selepas tiga minit. Deployment atau restart boleh menamatkan sesi aktif.
 - Nama, tetapan bunyi dan animasi, syiling, permata dan barangan kosmetik disimpan di `localStorage` pelayar. Tiada akaun, transaksi wang sebenar atau penyegerakan inventori antara peranti. Kod bilik membolehkan sesiapa yang memilikinya menyertai lobi.
-- Grafik Canvas 2D menggunakan bentuk bersegi, pencahayaan dan animasi untuk gaya low-poly. Tiada aset permainan pihak ketiga atau CDN diperlukan.
+- Paparan 2.5D menggunakan Canvas 2D. Modul `public/rig.js` mengunjurkan sendi watak ke ruang skrin dan menjana tekstur pencahayaan pada sfera. Modul `public/space.js` menjana nebula, planet dan lapisan paralaks. Lantai, potret dan logo dijana sekali dan digunakan semula. Nisbah resolusi grafik dihadkan kepada 1.5 kali skala asal 1280 × 720. Tiada model luaran, CDN, WebGL atau imej piksel diperlukan.
 
 ## Pembangunan dan ujian
 

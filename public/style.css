@@ -45,7 +45,7 @@ input,
   font: inherit;
   color: white;
   border: 0.24cqw solid #35edff;
-  border-radius: 3cqw;
+  border-radius: 2cqw;
   background: linear-gradient(#413685, #18144c 65%, #281473);
   box-shadow:
     inset 0 0.22cqw 0.25cqw #fff6,
@@ -76,12 +76,12 @@ input:focus {
 button.lime,
 button.aqua {
   color: #070b32;
-  background: linear-gradient(#e3ff63, #aaff18 52%, #83ee16);
+  background: linear-gradient(#f0ff9c, #c5ff42 45%, #a3f30d 48%, #8ef127);
   border-color: #efffba;
   box-shadow:
-    inset 0 -0.45cqw 0.15cqw #53bb14,
+    inset 0 -0.56cqw 0.15cqw #45b522,
     inset 0 0.25cqw #fff8,
-    0 0 0 0.28cqw #0d1236,
+    0 0.38cqw 0 0.28cqw #122349,
     0 0 1.55cqw #9dff3aab;
   text-shadow: none;
 }
@@ -93,6 +93,8 @@ button.aqua {
     0 0 1.2cqw #22e4ff99;
 }
 .chip {
+  border-radius: 3cqw;
+  border-color: #908aff;
   background: #0b1036e8;
   border-width: 0.17cqw;
 }
@@ -103,8 +105,8 @@ input {
   user-select: text;
 }
 .tile {
-  background: transparent;
-  border: 0.34cqw solid #8b55ed;
+  background: linear-gradient(145deg, #ffffff09, transparent 42%);
+  border: 0.25cqw solid #7d6bd5;
   border-radius: 2.1cqw;
   box-shadow: inset 0 0 1.35cqw #7f47ef88;
 }
@@ -143,21 +145,42 @@ input {
   border-radius: 50%;
 }
 #stick {
-  background: #30378699;
+  background: radial-gradient(
+    circle,
+    #1f326e6b 46%,
+    #0d17438f 49%,
+    #1d2877bf 72%
+  );
+  box-shadow:
+    inset 0 0 1.1cqw #26dfff59,
+    0 0.4cqw 0.7cqw #07082b5e;
   border: 0.3cqw solid #69faffaa;
   box-shadow: inset 0 0 2cqw #33cfff88;
 }
 #stick span {
   width: 49%;
   height: 49%;
-  background: linear-gradient(145deg, #adfaff, #4582f9);
+  background: radial-gradient(
+    circle at 32% 23%,
+    #e1ffff,
+    #4fbcff 41%,
+    #4c5cf2 79%,
+    #8986ff
+  );
+  box-shadow: 0 0.35cqw 0.5cqw #0c1345b5;
   border: 0.24cqw solid #bdfaff;
   border-radius: 50%;
   box-shadow: 0 0.3cqw 1cqw #0007;
 }
 #dash {
   background:
-    radial-gradient(closest-side, #3d278c 85%, transparent 88%),
+    radial-gradient(
+      closest-side at 50% 50%,
+      #7548c8,
+      #39237b 80%,
+      #271149 85%,
+      transparent 88%
+    ),
     conic-gradient(#ff45de var(--ready, 100%), #362566 0);
   border: none;
 }
@@ -170,7 +193,10 @@ input {
   line-height: 0.95;
 }
 #fire.busy {
-  filter: saturate(0.35) brightness(0.8);
+  background: radial-gradient(circle at 36% 24%, #47427f, #181647 78%);
+  color: #b7cfff;
+  border-color: #818ad0;
+  box-shadow: inset 0 0 0.7cqw #151336;
 }
 aside {
   display: none;
@@ -191,24 +217,23 @@ button svg {
   flex: none;
   pointer-events: none;
 }
-.profile::before {
-  content: '';
-  width: 1.03em;
-  height: 1.03em;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle at 40% 25%,
-    white,
-    var(--pilot) 40%,
-    #11164d 130%
-  );
-  border: 0.14cqw solid white;
-  box-shadow: 0 0 1cqw var(--pilot);
+.profile {
+  padding-left: 4.8cqw;
+  background: linear-gradient(90deg, transparent 0 24%, #100c35ef 34%);
+  border-radius: 3cqw;
+  border-color: var(--pilot);
+  box-shadow: 0 0.3cqw 0.3cqw #04062699;
 }
 .nav {
-  border-color: #6cceff;
-  border-radius: 2cqw;
-  background: linear-gradient(#484aa0, #242467 58%, #16124b);
+  border-color: #938eff;
+  border-radius: 1.6cqw;
+  background: linear-gradient(
+    180deg,
+    #4c4aa0,
+    #292460 49%,
+    #211c57 50%,
+    #201c55
+  );
   box-shadow:
     inset 0 0.22cqw #ffffff4a,
     inset 0 -0.45cqw #10103b,
@@ -229,6 +254,8 @@ button svg {
 }
 .quick {
   letter-spacing: -0.06cqw;
+  border-radius: 2.65cqw;
+  font-style: italic;
   overflow: hidden;
 }
 .quick svg {
@@ -417,4 +444,32 @@ button:disabled {
 #invitation button {
   min-width: 12cqw;
   height: 5.7cqw;
+}
+
+body[data-page='battle'] .round {
+  border-radius: 50%;
+}
+body[data-page='battle'] button:not(.round):not(.lime) {
+  background: linear-gradient(#36386ede, #121439ec);
+  border-color: #8488de;
+}
+input::placeholder {
+  color: #a9abd3;
+}
+body[data-page='home'] .profile {
+  border-left-color: transparent;
+}
+body[data-page='home'] .profile:hover {
+  transform: none;
+}
+
+.turntable {
+  cursor: grab;
+  border-radius: 3cqw;
+}
+.turntable:active {
+  cursor: grabbing;
+}
+.turntable:focus-visible {
+  outline: 0.2cqw solid #22e4ff;
 }

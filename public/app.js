@@ -217,6 +217,51 @@ function counters() {
     b.append(span, Number(n).toLocaleString('en-US'))
   }
 }
+// The model viewer is local to selection and never sends movement packets.
+let turn = 0,
+  dragId = null,
+  returnAfter = 0
+function turntable() {
+  const area = el('div', '', 409, 130, 446, 471, 'turntable')
+  area.setAttribute('role', 'slider')
+  area.setAttribute('aria-label', 'Turn alien')
+  area.setAttribute('aria-valuemin', '-36')
+  area.setAttribute('aria-valuemax', '36')
+  area.tabIndex = 0
+  let anchor, initial
+  const set = (angle) => {
+    turn = Math.min(Math.PI / 5, Math.max(-Math.PI / 5, angle))
+    area.setAttribute('aria-valuenow', Math.round((turn * 180) / Math.PI))
+    returnAfter = performance.now() + 1300
+  }
+  set(0)
+  returnAfter = 0
+  dragId = null
+  area.onpointerdown = (e) => {
+    if (dragId !== null) return
+    area.setPointerCapture(e.pointerId)
+    dragId = e.pointerId
+    anchor = e.clientX
+    initial = turn
+  }
+  area.onpointermove = (e) => {
+    if (dragId === e.pointerId)
+      set(
+        initial +
+          ((e.clientX - anchor) / area.getBoundingClientRect().width) * 3,
+      )
+  }
+  area.onlostpointercapture = () => {
+    dragId = null
+    set(turn)
+  }
+  area.onkeydown = (e) => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      set(turn + (e.key === 'ArrowLeft' ? -0.2 : 0.2))
+    }
+  }
+}
 function reset() {
   keys = {}
   touchFire = clickFire = false
@@ -300,7 +345,7 @@ function show(s) {
     )
     tag.style.setProperty('--pilot', colors[user.alien])
     icon(
-      button('QUICK PLAY', 408, 473, 464, 99, quickPlay, 'lime quick', 48),
+      button('QUICK PLAY', 401, 480, 478, 95, quickPlay, 'lime quick', 48),
       'play',
     )
     icon(
@@ -377,6 +422,7 @@ function show(s) {
     back(home)
   } else if (s === 'aliens') {
     back(() => show(prev))
+    turntable()
     for (let i = 0; i < 6; i++) {
       const owned = user.owned.includes('a' + i)
       tile(
@@ -952,6 +998,15 @@ function renderBattle(t, elapsed) {
     const tint = champion ? gold : roundColor
     box(0, 0, 1280, 720, 0, '#090b2b99')
     box(308, 187, 664, 342, 48, '#111339f5', tint, 4)
+    for (let j = 0; j < 8; j++) {
+      const d = j % 2 ? 1 : -1
+      star(
+        640 + d * (104 + Math.floor(j / 2) * 42),
+        336 + Math.cos(t * 3 + j) * 51,
+        6 + (j % 4) * 2,
+        j % 2 ? tint : gold,
+      )
+    }
     text(
       champion
         ? 'CHAMPION'
@@ -983,20 +1038,29 @@ function renderBattle(t, elapsed) {
         : 'Round ' + (g.round + 1)
     text(next + ' in ' + Math.ceil(g.breakTime) + 's', 640, 494, 22)
   } else if (!paused && g.t < 0) {
+    box(355, 190, 570, 64, 30, '#0b0d32eb', roundColor, 2)
+    box(324, 402, 632, 53, 23, '#090c2de8', '#9174ec', 2)
+    const pulse = -g.t % 1
+    oval(640, 332, 62, 62, '#0d0b37f0', '#625698', 4)
+    c.beginPath()
+    c.arc(640, 332, 62, -Math.PI / 2, Math.PI * (pulse * 2 - 0.5))
+    c.strokeStyle = gold
+    c.lineWidth = 7
+    c.stroke()
     text(
       (extra ? 'TIEBREAK' : 'ROUND ' + g.round) +
         '  •  ' +
         arenas[g.arena].toUpperCase(),
       640,
-      230,
-      36,
+      223,
+      28,
       roundColor,
     )
     text(
       Math.ceil(-g.t),
       640,
-      326,
-      90 + (user.motion ? Math.sin((-g.t % 1) * Math.PI) * 30 : 0),
+      334,
+      79 + (user.motion ? Math.sin(pulse * Math.PI) * 16 : 0),
       gold,
     )
     text(
@@ -1006,8 +1070,8 @@ function renderBattle(t, elapsed) {
           ? 'Last survivor wins the match'
           : 'One life. Last survivor wins the round.',
       640,
-      431,
-      29,
+      430,
+      25,
     )
   } else if (!paused) {
     if (g.t < 0.48) text('GO!', 640, 310, 90, lime)
@@ -1058,17 +1122,45 @@ function draw(time) {
   const t = time / 1000,
     elapsed = Math.min(t - last || 0, 0.15)
   last = t
-  sky(t)
+  sky(t, page === 'battle' ? view : null, page === 'home', user.motion)
   const wave = Math.sin(t * 2) * (user.motion ? 7 : 2)
-  const title = (label) => text(label, 640, 57, 53, '#fff', '#371872', 10)
+  const card = (x, y, w, h, color, active = false) => {
+    const gloss = c.createLinearGradient(x, y, x + w * 0.4, y + h)
+    gloss.addColorStop(0, active ? color + '85' : '#483d92ed')
+    gloss.addColorStop(0.21, '#201951f7')
+    gloss.addColorStop(1, '#0f1035fa')
+    box(x, y + 7, w, h, 27, '#060822')
+    box(x, y, w, h, 27, gloss, color + 'a0', 2)
+    box(x + 18, y + h - 9, w - 36, 3, 2, color + '32')
+  }
+  const title = (label) => {
+    text(label, 640, 60, 51, '#7357d8', '#150d41', 11)
+    text(label, 640, 55, 51, '#fff', '#352270', 5)
+    for (const d of [-1, 1])
+      star(640 + d * (label.length * 19 + 44), 55, 11, cyan)
+  }
   if (page === 'home') {
     hangar(t, user.alien, user.skin, user.motion)
+    oval(57, 55, 30, 30, '#1e1d4f', colors[user.alien], 3)
+    alien(user.alien, 57, 59, 0.31, 0, t, true)
   } else if (page === 'settings') {
     title('SETTINGS')
-    text('Player name', 640, 166, 31, cyan)
-    text('Move  WASD / arrows     •     Throw  Space / click', 640, 449, 27)
+    card(270, 109, 740, 553, '#937eff')
+    box(316, 414, 648, 113, 22, '#080d31d9', '#6755af', 2)
+    text('Player name', 640, 166, 29, cyan)
+    const touch = navigator.maxTouchPoints > 0
     text(
-      'Dash  Shift     •     Emote  E     •     Menu  Esc',
+      touch
+        ? 'Drag to move     •     Tap Throw to aim'
+        : 'Move  WASD / arrows     •     Throw  Space / click',
+      640,
+      449,
+      23,
+    )
+    text(
+      touch
+        ? 'Dash to dodge     •     Tap ♥ to emote'
+        : 'Dash  Shift     •     Emote  E     •     Menu  Esc',
       640,
       492,
       25,
@@ -1081,17 +1173,27 @@ function draw(time) {
     names.forEach((n, i) => {
       const x = 39 + (i % 2) * 180,
         y = 135 + Math.floor(i / 2) * 178
-      box(x, y, 163, 159, 28, '#130e45ee')
+      card(x, y, 163, 159, colors[i], pick === i)
       const owned = user.owned.includes('a' + i)
-      c.globalAlpha = owned ? 1 : 0.26
-      alien(i, x + 82, y + 91, 0.91, 0, t, true)
-      c.globalAlpha = 1
-      if (!owned) text('SHOP', x + 82, y + 83, 29, gold)
+      alien(i, x + 82, y + 90, i === pick ? 0.91 : 0.84, 0, t, true)
+      if (!owned) {
+        box(x + 2, y + 2, 159, 155, 25, '#080a30a8')
+        box(x + 25, y + 92, 113, 39, 17, '#21103df7', gold, 2)
+        text('SHOP', x + 82, y + 111, 21, gold)
+      }
     })
     podium(632, 523, 0.57)
-    alien(pick, 632, 358 + wave, 1.63, 0.32, t)
-    disc(776, 407, 0.74, user.skin, t)
-    text(names[pick].toUpperCase(), 1050, 270, 76, colors[pick], navyColor, 10)
+    if (dragId === null && time > returnAfter) {
+      const idle = user.motion ? 0.39 * Math.sin(t * 1.1) : 0
+      turn += (idle - turn) * Math.min(1, elapsed * 5)
+    }
+    const yaw = turn
+    text('‹   Drag to turn   ›', 632, 630, 21, '#c9d6ff')
+    alien(pick, 632, 358 + wave, 1.57, 0.32, t, false, { yaw, cast: 0.4 })
+    disc(768 + yaw * 25, 397 + wave, 0.76, user.skin, t)
+    card(865, 162, 376, 387, colors[pick])
+    box(973, 195, 155, 4, 2, colors[pick])
+    text(names[pick].toUpperCase(), 1050, 273, 69, colors[pick], navyColor, 10)
     text(
       [
         'Catch me if you can!',
@@ -1109,22 +1211,34 @@ function draw(time) {
     title('CHOOSE YOUR ARENA')
     arenas.forEach((a, i) => {
       const x = 60 + i * 295
-      box(x, 145, 276, 355, 28, '#130e45eb')
-      at(x + 138, 286, 0.203 / arenaScale, 0, () => {
-        c.scale(1, 1.27)
-        floor(i, 3.55 + Math.sin(t) * 0.24)
-      })
-      text(a, x + 138, 444, 28)
+      const accent = ['#22e4ff', '#ffb020', '#e48aff', '#55ffab'][i]
+      card(x, 145, 276, 355, accent, arena === i)
+      text('0' + (i + 1), x + 48, 184, 22, accent)
+      box(x + 76, 182, 124, 3, 1.5, accent + '66')
+      at(
+        x + 138,
+        302 + (i === arena ? wave * 0.6 : 0),
+        0.197 / arenaScale,
+        -0.08,
+        () => {
+          c.scale(1, 0.995)
+          floor(i, 3.55 + Math.sin(t) * 0.24)
+        },
+      )
+      text(a, x + 138, 433, 27)
       text(
         ['Laser sweep', 'Meteor strikes', 'Gravity well', 'Tractor beam'][i],
         x + 138,
-        476,
-        18,
-        cyan,
+        469,
+        20,
+        accent,
       )
     })
   } else if (page === 'join') {
     title('JOIN ROOM')
+    card(339, 134, 602, 398, '#9e84ff')
+    alien(1, 237, 368 + wave, 1.09, 0.91, t)
+    alien(2, 1046, 368 - wave, 1.09, 0.91, t)
     text('Enter the code from your host', 640, 206, 30)
   } else if (page === 'connecting') {
     logo(640, 290, 1.25)
@@ -1133,6 +1247,7 @@ function draw(time) {
     const left = Math.max(0, queueEnd - time),
       count = room.players.filter(Boolean).length
     title('QUICK PLAY')
+    box(338, 104, 604, 59, 27, '#0d0e32d9', '#5f56c5', 2)
     text(
       arenas[room.arena] + '   •   ' + count + ' / 4 players',
       640,
@@ -1194,8 +1309,10 @@ function draw(time) {
         i === me ? lime : '#815be5',
         4,
       )
-      if (p) alien(p.alien, x, 324 + wave, 0.82, 0.4, t)
-      else text('?', x, 330, 49, '#ab9bdb')
+      if (p) {
+        podium(x, 396, 0.224, colors[p.alien])
+        alien(p.alien, x, 309 + wave * 0.6, 0.793, 0.4, t)
+      } else text('?', x, 330, 49, '#ab9bdb')
       text(p?.name || 'Open slot', x, 438, 23)
       text(
         (i === me ? 'YOU  ' : '') + (i === room.host ? 'HOST' : ''),
@@ -1215,7 +1332,7 @@ function draw(time) {
       )
   } else if (page === 'shop') {
     const label = [names, skinNames, emoji][tab]
-    text(label[item], 260, 191, 51, gold)
+    text(label[item], 260, 183, 46, gold)
     podium(263, 475, 0.51, gold)
     const render = (i, x, y, s) => {
       if (tab === 0) alien(i, x, y, s * 0.6, 0.3, t)
@@ -1228,7 +1345,7 @@ function draw(time) {
       if (j < 0) return
       const x = 537 + (j % 3) * 238,
         y = 146 + Math.floor(j / 3) * 214
-      box(x, y, 220, 196, 25, '#120d43eb')
+      card(x, y, 220, 196, '#9889ff', i === item)
       render(i, x + 110, y + 78, 0.98)
       text(
         user[fields[tab]] === i
@@ -1261,7 +1378,7 @@ function draw(time) {
       '#691854',
       10,
     )
-    podium(640, 265, 0.39, gold)
+    podium(640, 256, 0.37, gold)
     text(g.round + ' ROUNDS', 287, 259, 22, cyan)
     text('ROUND WINS', 974, 259, 22, cyan)
     for (const s of [-1, 1])
@@ -1272,7 +1389,7 @@ function draw(time) {
           14 + 5 * Math.sin(i + t * 4),
           gold,
         )
-    alien(ranking[0].alien, 640, 181 + wave, 0.84, 1, t)
+    alien(ranking[0].alien, 640, 177 + wave, 0.775, 1, t)
     ranking.forEach((p, i) => {
       const slide = user.motion
         ? 1 - Math.min(1, Math.max(0, (t - entered - i * 0.065) * 4))
