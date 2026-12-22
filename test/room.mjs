@@ -20,16 +20,25 @@ async function connect(query) {
     const m = JSON.parse(e.data)
     if (m.error) ws.failure = m.error
     if (m.type === 'room') ws.lobby = m
-    if (m.type === 'frame') ws.frame = m.state
+    if (m.type === 'frame') {
+      ws.frame = m.state
+      // Observe the motion over time, even if another handshake takes seconds.
+      if (ws.frame.ps[1].x > -215) ws.moved = true
+    }
   }
   ws.onerror = (e) => console.error(e.message)
   await until(() => ws.lobby || ws.failure)
   return ws
 }
 try {
-  const a = await connect('create=1&name=A&arena=2')
+  const a = await connect('create=1&name=A&arena=0')
   const b = await connect('name=B')
-  await until(() => a.lobby.players[1])
+  const c = await connect('name=C')
+  const d = await connect('name=D')
+  const players = [a, b, c, d]
+  await until(() => a.lobby.players.every(Boolean))
+  assert.equal(new Set(a.lobby.players.map((p) => p.alien)).size, 4)
+  assert.equal((await connect('name=Fifth')).failure, 'Room full')
   assert.equal(b.lobby.id, 1)
   assert.notEqual(b.lobby.players[1].alien, b.lobby.players[0].alien)
   b.send('{"type":"start"}')
@@ -37,20 +46,20 @@ try {
   assert.equal(a.frame, undefined)
   a.send('{"type":"start"}')
   await until(() => b.frame && a.frame)
-  assert.equal(a.frame.arena, 2)
+  assert.equal(a.frame.arena, 0)
   assert.equal(b.frame.ps[0].name, 'A')
-  assert.equal((await connect('name=C')).failure, 'Match in progress')
-  b.send('{"type":"move","x":1,"y":0,"fire":true,"score":5}')
-  await until(() => a.frame.t > 0.5 && b.frame.t > 0.5)
-  for (const ws of [a, b]) {
-    assert.ok(ws.frame.ps[1].x > -215)
-    assert.ok(ws.frame.ps[1].score < 5)
-    assert.equal(ws.frame.ps[2].bot, true)
+  b.send('{"type":"move","x":1,"y":0,"score":5}')
+  await until(() => players.every((ws) => ws.moved))
+  b.send('{"type":"move","x":0,"y":0}')
+  for (const ws of players) {
+    assert.equal(ws.frame.ps[1].score, 0)
+    assert.equal(ws.frame.ps[2].bot, false)
   }
+  assert.equal((await connect('name=Late')).failure, 'Match in progress')
   a.close()
   await until(() => b.lobby.host === 1 && b.frame.ps[0].bot)
   console.log(
-    'PASS room join, authority, match sync, late join rejection, host migration and bot takeover',
+    'PASS four-player room, capacity, authority, match sync, late join rejection, host migration and bot takeover',
   )
 } finally {
   for (const ws of all) ws.close()

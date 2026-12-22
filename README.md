@@ -47,7 +47,7 @@ Buka http://127.0.0.1:8787 dalam dua tab. Semasa pelayan berjalan, jalankan ujia
 npm run smoke
 ```
 
-Ujian membuka dua sambungan WebSocket dan menyemak kuasa hos, input pemain, keadaan perlawanan, penolakan pemain lewat serta pemindahan hos.
+Ujian menghubungkan empat pemain melalui WebSocket dan menyemak had bilik, kuasa hos, pergerakan pada semua klien, penolakan pemain lewat serta pemindahan hos.
 
 ## Cloudflare Workers
 
