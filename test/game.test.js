@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { step, game, empty, dt } from '../public/game.js'
+import { step, game, empty, dt, bounds, cover } from '../public/game.js'
 function setup(arena = 0) {
   const g = game(arena, [
     { alien: 0 },
@@ -52,7 +52,27 @@ for (let i = 0; i < 4; i++)
     for (let n = 0; n < 3000 && !g.over; n++) {
       step(g, [])
       for (const p of g.ps)
-        assert.ok(Math.abs(p.x) <= 350 && Math.abs(p.y) <= 213 && p.score <= 5)
+        assert.ok(
+          Math.abs(p.x) <= bounds.x &&
+            Math.abs(p.y) <= bounds.y &&
+            p.score <= 5,
+        )
     }
     assert.ok(g.over)
   })
+
+test('new arena extends past old limits and cover stops outbound shots', () => {
+  const g = setup(),
+    p = g.ps[0],
+    b = cover[0][0]
+  p.x = -510
+  p.y = b.y
+  for (let i = 0; i < 4; i++) step(g, [{ ...empty(), x: -1 }])
+  assert.ok(p.x < -520)
+  step(g, [{ ...empty(), fire: true, angle: 0 }])
+  for (let i = 0; i < 11; i++) step(g, [])
+  assert.ok(g.events.some((e) => e.type === 'spark'))
+  for (let i = 0; i < 38; i++) step(g, [{ ...empty(), x: 1 }])
+  assert.ok(p.x <= b.x - b.r - 25)
+  assert.equal(p.disc, null)
+})

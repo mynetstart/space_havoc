@@ -23,7 +23,7 @@ async function connect(query) {
     if (m.type === 'frame') {
       ws.frame = m.state
       // Observe the motion over time, even if another handshake takes seconds.
-      if (ws.frame.ps[1].x > -215) ws.moved = true
+      if (ws.frame.ps[1].x > -320) ws.moved = true
     }
   }
   ws.onerror = (e) => console.error(e.message)
@@ -48,6 +48,7 @@ try {
   await until(() => b.frame && a.frame)
   assert.equal(a.frame.arena, 0)
   assert.equal(b.frame.ps[0].name, 'A')
+  await until(() => b.frame.t >= 0)
   b.send('{"type":"move","x":1,"y":0,"score":5}')
   await until(() => players.every((ws) => ws.moved))
   b.send('{"type":"move","x":0,"y":0}')

@@ -2,17 +2,30 @@ import { DurableObject } from 'cloudflare:workers'
 import { game, step, dt, empty, clamp, names } from './public/game.js'
 
 export default {
-  fetch(req, env) {
+  async fetch(req, env) {
     const url = new URL(req.url)
-    if (!url.pathname.startsWith('/room/')) return env.ASSETS.fetch(req)
+    const quick = url.pathname === '/quick'
+    if (!quick && !url.pathname.startsWith('/room/'))
+      return env.ASSETS.fetch(req)
     const code = url.pathname.slice(6)
-    if (!/^[A-Z0-9]{6}$/.test(code))
+    if (!quick && !/^[A-Z0-9]{6}$/.test(code))
       return new Response('Invalid room', { status: 400 })
     if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
       return new Response('WebSocket required', { status: 426 })
     if (req.headers.get('Origin') !== url.origin)
       return new Response('Invalid origin', { status: 403 })
-    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(req)
+    const room = (key) => env.ROOMS.get(env.ROOMS.idFromName(key))
+    if (!quick) return room(code).fetch(req)
+    // Only the pool pointer is shared. Each match runs on a separate object.
+    const pool = room('quick:pool')
+    let last = null
+    for (let i = 0; i < 5; i++) {
+      last = await pool.findGame(last)
+      const res = await room(last).fetch(req.clone())
+      if (res.status !== 409) return res
+      await res.body?.cancel()
+    }
+    return new Response('Please try again', { status: 503 })
   },
 }
 
@@ -29,9 +42,26 @@ export class ArenaRoom extends DurableObject {
   timer = null
   idle = null
 
+  // RPC used internally by the Worker. Simultaneous retries must rotate the
+  // old room only once, or players joining together would get split up.
+  findGame(previous) {
+    if (!this.openRoom || this.openRoom === previous) {
+      this.openRoom = 'quick:' + crypto.randomUUID()
+    }
+    return this.openRoom
+  }
+
   fetch(req) {
+    const quick = new URL(req.url).pathname === '/quick'
+    if (
+      quick &&
+      (this.match ||
+        this.members.size >= 4 ||
+        (this.deadline && Date.now() >= this.deadline))
+    )
+      return new Response(null, { status: 409 })
     const opt = new URL(req.url).searchParams
-    const creating = opt.has('create')
+    const creating = quick ? this.members.size === 0 : opt.has('create')
     const pair = new WebSocketPair()
     const sock = pair[1]
     sock.accept()
@@ -48,7 +78,16 @@ export class ArenaRoom extends DurableObject {
     const id = [0, 1, 2, 3].find((i) => !this.members.has(i))
     if (creating) {
       this.host = id
-      this.arena = choice(opt.get('arena'), 4)
+      this.quick = quick
+      this.arena = quick
+        ? Math.floor(Math.random() * 4)
+        : choice(opt.get('arena'), 4)
+      if (quick) {
+        this.deadline = Date.now() + 6000
+        this.countdown = setTimeout(() => {
+          if (this.members.size && !this.match) this.start()
+        }, 6000)
+      }
     }
     let alien = choice(opt.get('alien'), 6)
     while ([...this.members.values()].some((m) => m.player.alien === alien))
@@ -86,9 +125,11 @@ export class ArenaRoom extends DurableObject {
         return
       }
       if (!m || typeof m !== 'object') return
-      if (m.type === 'start' && id === this.host && !this.timer) this.start()
+      if (!quick && m.type === 'start' && id === this.host && !this.timer)
+        this.start()
       if (m.type === 'move' && this.timer) {
         const u = this.inputs[id]
+        u.updated = Date.now()
         u.x = Number.isFinite(m.x) ? clamp(m.x, -1, 1) : 0
         u.y = Number.isFinite(m.y) ? clamp(m.y, -1, 1) : 0
         u.fire = !!m.fire
@@ -106,6 +147,8 @@ export class ArenaRoom extends DurableObject {
       if (!this.members.size) {
         clearInterval(this.timer)
         clearTimeout(this.idle)
+        clearTimeout(this.countdown)
+        this.deadline = 0
         this.match = this.timer = null
       } else {
         if (this.host === id) this.host = this.members.keys().next().value
@@ -120,7 +163,9 @@ export class ArenaRoom extends DurableObject {
     })
     sock.addEventListener('error', leave)
     this.lobby()
-    if (!this.timer) this.expiry()
+    if (quick) {
+      if (this.members.size === 4) this.start()
+    } else if (!this.timer) this.expiry()
     return response
   }
   roster() {
@@ -133,7 +178,9 @@ export class ArenaRoom extends DurableObject {
           JSON.stringify({
             type: 'room',
             id,
-            host: this.host,
+            host: this.quick ? null : this.host,
+            quick: this.quick,
+            wait: this.quick ? Math.max(0, this.deadline - Date.now()) : 0,
             players: this.roster(),
             arena: this.arena,
           }),
@@ -148,6 +195,7 @@ export class ArenaRoom extends DurableObject {
     }, 180000)
   }
   start() {
+    clearTimeout(this.countdown)
     clearTimeout(this.idle)
     this.match = game(this.arena, this.roster())
     this.inputs = [empty(), empty(), empty(), empty()]
@@ -158,6 +206,15 @@ export class ArenaRoom extends DurableObject {
       const now = Date.now()
       acc += Math.min(250, now - last) / 1000
       last = now
+      // Drop stuck controls after a backgrounded tab stops sending input.
+      for (const u of this.inputs) {
+        if (u.updated && now - u.updated > 700)
+          Object.assign(u, empty(), {
+            angle: undefined,
+            emote: false,
+            updated: 0,
+          })
+      }
       while (acc >= dt) {
         step(this.match, this.inputs)
         acc -= dt
@@ -176,7 +233,10 @@ export class ArenaRoom extends DurableObject {
       if (this.match.over) {
         clearInterval(this.timer)
         this.timer = null
-        this.expiry()
+        if (this.quick) {
+          for (const m of this.members.values())
+            m.sock.close(1000, 'Round complete')
+        } else this.expiry()
       }
     }, 33)
   }
