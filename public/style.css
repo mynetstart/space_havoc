@@ -314,3 +314,107 @@ body.reduced .quick::after {
     transition: none;
   }
 }
+.friend-badge {
+  position: absolute;
+  top: -1.1cqw;
+  right: -0.55cqw;
+  background: #ff3d96;
+  border: 0.19cqw solid #ffe5ef;
+  font-size: 1.55cqw;
+  padding: 0.42cqw 0.66cqw;
+  border-radius: 2cqw;
+  box-shadow: 0 0 1cqw #ff3dcb88;
+}
+.friend-badge.online {
+  color: #131533;
+  text-shadow: none;
+  background: #a7ff32;
+  border-color: #ecffb5;
+  box-shadow: 0 0 1cqw #9dff3a66;
+}
+.friend-copy {
+  letter-spacing: 0.09cqw;
+  color: #7dfaff;
+  background: #0a1035;
+  border-radius: 1.5cqw;
+}
+.friend-copy i,
+.friend-copy i::before {
+  width: 1.35cqw;
+  height: 1.6cqw;
+  border: 0.16cqw solid #72fffa;
+  border-radius: 0.3cqw;
+  display: block;
+  position: relative;
+  margin-left: 0.7cqw;
+  background: #0a1035;
+}
+.friend-copy i::before {
+  position: absolute;
+  content: '';
+  box-sizing: border-box;
+  margin: 0;
+  top: -0.64cqw;
+  left: -0.65cqw;
+}
+.friend-input {
+  text-transform: uppercase;
+  letter-spacing: 0.1cqw;
+  border-color: #766ce3;
+}
+.friend-input::placeholder {
+  color: #aaa6d7;
+  text-transform: none;
+  letter-spacing: 0;
+}
+button.remove {
+  border-color: #ff75bd;
+  background: #ac2064;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+  transform: none;
+}
+#feedback:not(:empty),
+#invitation {
+  position: absolute;
+  top: 2.2%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1.1cqw;
+  font-size: 2cqw;
+  padding: 1.5cqw 2.25cqw;
+  white-space: nowrap;
+  border-radius: 2.8cqw;
+  border: 0.22cqw solid #23e7ff;
+  background: linear-gradient(#211856, #0c0d38);
+  box-shadow:
+    0 0.35cqw 1.85cqw #080d31cc,
+    0 0 1.2cqw #22e4ff55;
+}
+#feedback {
+  pointer-events: none;
+}
+#invitation {
+  padding: 1.15cqw;
+  border-color: #ff71da;
+  box-shadow:
+    0 0.35cqw 1.85cqw #070823cc,
+    0 0 1.9cqw #ff3dcb77;
+}
+#invitation div {
+  margin: 0 1.3cqw;
+  text-align: left;
+}
+#invitation span {
+  display: block;
+  color: #74efff;
+  font-size: 1.6cqw;
+}
+#invitation button {
+  min-width: 12cqw;
+  height: 5.7cqw;
+}

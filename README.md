@@ -30,9 +30,21 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 | Black Hole Rim | Tarikan graviti ke tengah |
 | UFO Hangar | Pancaran tarikan bergerak |
 
+## Tambah dan jemput rakan
+
+1. Buka **Friends** dan tekan kod lapan aksara di bawah **My Friend Code** untuk menyalinnya. Kongsi dengan rakan anda.
+2. Masukkan kod rakan dalam ruangan **Friend code**, kemudian tekan **+ Add Friend**. Rakan boleh buka **Requests** dan pilih **Accept** atau **Decline**. Permintaan kekal sehingga dijawab atau dibatalkan. Hanya rakan yang diterima boleh melihat status masing-masing.
+3. Tekan **Invite** di sebelah rakan yang berstatus **Online**. Bilik peribadi dibuka terus menggunakan arena semasa. Untuk memilih arena lain, gunakan **Create Room** dahulu dan tekan **Invite** dalam lobi. Rakan yang berstatus **In lobby**, **Playing** atau **Offline** tidak akan menerima jemputan.
+4. Rakan yang menerima jemputan ada 45 saat untuk menekan **Join** atau **Decline** dalam permainan. Tempat tidak ditempah. Hos boleh tekan **START** apabila semua sudah masuk. Kod bilik enam aksara dan pautan jemputan juga masih berfungsi.
+5. Tekan **×** di sebelah nama dan sahkan **Remove** untuk membuang rakan. Satu profil boleh mempunyai 60 rakan dengan maksimum 20 permintaan masuk dan 20 keluar yang belum dijawab.
+
+Profil rakan terikat pada kuki pelayar selama setahun. Memadam kuki, menggunakan pelayar berbeza atau menutup sesi peribadi boleh menyebabkan anda kehilangan akses kepada senarai lama. Kod rakan hanya untuk menambah rakan. Ia tidak boleh digunakan untuk log masuk. Untuk menguji dua pemain pada satu peranti, gunakan dua profil pelayar berasingan.
+
 ## Multiplayer
 
 Cloudflare Worker menghidangkan fail statik dari `public/` dan menghalakan WebSocket `/room/:code` ke satu Durable Object bagi setiap kod bilik. Sambungan `/quick` menggunakan satu penyelaras yang merujuk pemain ke bilik awam terbuka. Setiap perlawanan berjalan dalam Durable Object berasingan. Jika bilik sudah bermula, penyelaras memilih bilik seterusnya. Tiada hos untuk mod awam. Pelayan menjalankan simulasi 30 kali sesaat dan menghantar keadaan permainan kira-kira 15 kali sesaat. Klien menghantar input. Kedudukan, perlanggaran, kiraan masa dan mata dikira oleh pelayan.
+
+Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimpan kod, ringkasan kriptografi kuki sesi, nama, pilihan alien, permintaan dan hubungan rakan. Kuki HttpOnly dikeluarkan oleh `POST /friends/session`. Status dalam talian dikira daripada sambungan WebSocket aktif. Jemputan dihantar melalui bilik peribadi yang mengesahkan keahlian pengirim, kemudian pelayan menyemak hubungan dan status penerima.
 
 - Maksimum empat pemain. Bot mengisi tempat kosong. Alien sama akan ditukar kepada alien lain yang tersedia.
 - Dalam bilik peribadi, jika hos keluar, pemain seterusnya mengambil alih. Bot menggantikan pemain yang terputus semasa perlawanan. Rakan baharu boleh masuk di lobi sebelum perlawanan bermula atau selepas perlawanan tamat.
@@ -56,13 +68,14 @@ Buka http://127.0.0.1:8787 dalam dua tab. Semasa pelayan berjalan, jalankan ujia
 ```sh
 npm run smoke
 node test/quick.mjs
+node test/friends.mjs
 ```
 
-Ujian menghubungkan empat pemain melalui WebSocket dan menyemak had bilik, kuasa hos, pergerakan pada semua klien, penolakan pemain lewat serta pemindahan hos. Ujian Quick Play mengesahkan empat pemain dalam satu arena, bilik kedua serentak, pembatalan carian dan tiga bot untuk seorang pemain. Jalankan ujian ini dalam persekitaran tempatan yang kosong supaya sesi ujian tidak bertembung dengan pemain awam.
+Ujian rakan meliputi permintaan semasa luar talian, persetujuan, status merentas tab, jemputan ke bilik peribadi dan penyingkiran rakan. Ujian menghubungkan empat pemain melalui WebSocket dan menyemak had bilik, kuasa hos, pergerakan pada semua klien, penolakan pemain lewat serta pemindahan hos. Ujian Quick Play mengesahkan empat pemain dalam satu arena, bilik kedua serentak, pembatalan carian dan tiga bot untuk seorang pemain. Jalankan ujian ini dalam persekitaran tempatan yang kosong supaya sesi ujian tidak bertembung dengan pemain awam.
 
 ## Cloudflare Workers
 
-`wrangler.toml` menetapkan Worker `space-havoc`, binding aset `ASSETS`, binding Durable Object `ROOMS` dan migrasi SQLite pertama untuk `ArenaRoom`.
+`wrangler.toml` menetapkan Worker `space-havoc`, binding aset `ASSETS`, binding Durable Object `ROOMS` dan `FRIENDS`, serta migrasi SQLite `v1` untuk `ArenaRoom` dan `v2` untuk `Friends`.
 
 ```sh
 npx wrangler login

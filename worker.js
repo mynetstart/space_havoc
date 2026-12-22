@@ -1,19 +1,28 @@
 import { DurableObject } from 'cloudflare:workers'
+import { session, hub, identity } from './friends.js'
+export { Friends } from './friends.js'
 import { game, step, dt, empty, clamp, names } from './public/game.js'
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url)
     const quick = url.pathname === '/quick'
-    if (!quick && !url.pathname.startsWith('/room/'))
+    const friends = url.pathname === '/friends'
+    if (url.pathname === '/friends/session') {
+      if (req.method !== 'POST' || req.headers.get('Origin') !== url.origin)
+        return new Response('Invalid request', { status: 403 })
+      return session(req)
+    }
+    if (!friends && !quick && !url.pathname.startsWith('/room/'))
       return env.ASSETS.fetch(req)
     const code = url.pathname.slice(6)
-    if (!quick && !/^[A-Z0-9]{6}$/.test(code))
+    if (!friends && !quick && !/^[A-Z0-9]{6}$/.test(code))
       return new Response('Invalid room', { status: 400 })
     if (req.headers.get('Upgrade')?.toLowerCase() !== 'websocket')
       return new Response('WebSocket required', { status: 426 })
     if (req.headers.get('Origin') !== url.origin)
       return new Response('Invalid origin', { status: 403 })
+    if (friends) return hub(env).fetch(req)
     const room = (key) => env.ROOMS.get(env.ROOMS.idFromName(key))
     if (!quick) return room(code).fetch(req)
     // Only the pool pointer is shared. Each match runs on a separate object.
@@ -104,6 +113,7 @@ export class ArenaRoom extends DurableObject {
       emoji: choice(opt.get('emoji'), 3),
     }
     const member = { sock, player, requests: 0, since: Date.now() }
+    if (!quick) member.credential = identity(req)
     this.members.set(id, member)
     this.inputs[id] = empty()
     sock.addEventListener('message', (e) => {
@@ -125,6 +135,10 @@ export class ArenaRoom extends DurableObject {
         return
       }
       if (!m || typeof m !== 'object') return
+      if (!quick && m.type === 'invite' && typeof m.to === 'string') {
+        this.inviteFriend(id, member, m.to, new URL(req.url).pathname.slice(6))
+        return
+      }
       if (!quick && m.type === 'start' && id === this.host && !this.timer)
         this.start()
       if (
@@ -172,6 +186,30 @@ export class ArenaRoom extends DurableObject {
       if (this.members.size === 4) this.start()
     } else if (!this.timer) this.expiry()
     return response
+  }
+  async inviteFriend(id, member, to, code) {
+    const result = (message) => {
+      try {
+        member.sock.send(JSON.stringify({ type: 'inviteResult', to, message }))
+      } catch {}
+    }
+    if (this.timer || this.members.size >= 4) return result('Room unavailable')
+    if (member.nextInvite > Date.now()) return result('Wait a moment')
+    if (member.invited?.get(to) > Date.now()) return result('Already invited')
+    member.nextInvite = Date.now() + 800
+    try {
+      const key = await member.credential
+      if (this.members.get(id) !== member || this.timer) return
+      const message = await hub(this.env).invite(key, to, code, this.arena)
+      if (!message) {
+        member.invited ??= new Map()
+        member.invited.set(to, Date.now() + 15000)
+        if (!this.timer && this.members.size) this.expiry()
+      }
+      result(message)
+    } catch {
+      result('Could not send invite')
+    }
   }
   roster() {
     return [0, 1, 2, 3].map((i) => this.members.get(i)?.player ?? null)

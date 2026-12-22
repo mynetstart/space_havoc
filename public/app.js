@@ -1,3 +1,4 @@
+import { createFriends } from './social.js'
 import {
   names,
   colors,
@@ -222,7 +223,43 @@ function reset() {
   pressUntil = 0
   move = empty()
 }
+let autoInvite
+const social = createFriends({
+  button,
+  field,
+  back,
+  beep,
+  user,
+  playerName,
+  openRoom(join) {
+    mode = join ? 'join' : 'create'
+    prev = 'mode'
+    pick = user.alien
+    show('aliens')
+  },
+  invite(id) {
+    if (page === 'invite') sendInvite(id)
+    else {
+      mode = 'create'
+      autoInvite = id
+      code = crypto.randomUUID().slice(0, 6).toUpperCase()
+      connect(true)
+    }
+  },
+  join(roomCode) {
+    mode = 'join'
+    code = roomCode
+    connect(false)
+  },
+  toLobby: () => show('lobby'),
+})
+function sendInvite(to) {
+  if (socket?.readyState !== WebSocket.OPEN || room.players.every(Boolean))
+    return social.message('Room unavailable')
+  socket.send(JSON.stringify({ type: 'invite', to }))
+}
 function home() {
+  autoInvite = null
   const old = socket
   socket = room = null
   old?.close()
@@ -338,23 +375,6 @@ function show(s) {
     }
   } else if (s === 'mode') {
     back(home)
-    for (const [i, label] of ['Create Room', 'Join Room'].entries()) {
-      button(
-        label,
-        256 + i * 418,
-        432,
-        350,
-        85,
-        () => {
-          mode = i ? 'join' : 'create'
-          prev = 'mode'
-          pick = user.alien
-          show('aliens')
-        },
-        i ? 'aqua' : 'lime',
-        33,
-      )
-    }
   } else if (s === 'aliens') {
     back(() => show(prev))
     for (let i = 0; i < 6; i++) {
@@ -453,8 +473,22 @@ function show(s) {
         '',
         24,
       )
+      if (!room.players.every(Boolean))
+        icon(
+          button('Invite', 283, 557, 297, 96, () => show('invite'), 'aqua', 34),
+          'friends',
+        )
       if (me === room.host)
-        button('▶  START', 443, 557, 394, 98, startRoom, 'lime', 46)
+        button(
+          '▶  START',
+          room.players.every(Boolean) ? 443 : 610,
+          557,
+          394,
+          98,
+          startRoom,
+          'lime',
+          46,
+        )
     }
   } else if (s === 'search') {
     button('Cancel', 503, 609, 274, 72, home, '', 28)
@@ -535,6 +569,7 @@ function show(s) {
       38,
     )
   } else if (s === 'battle') {
+    social.screen(s)
     if (paused) {
       button('Resume', 464, 298, 352, 85, pause, 'lime', 38)
       button('Main Menu', 464, 406, 352, 80, home)
@@ -559,6 +594,7 @@ function show(s) {
     else el('div', 'Waiting for host', 278, 608, 349, 84, 'chip', 26)
     button('Main Menu', 653, 608, 349, 84, home)
   }
+  if (s !== 'battle') social.screen(s)
 }
 function quickPlay() {
   mode = 'quick'
@@ -600,6 +636,10 @@ function connect(create) {
       toast(m.error)
       return
     }
+    if (m.type === 'inviteResult') {
+      social.result(m)
+      return
+    }
     if (m.type === 'room') {
       room = m
       me = m.id
@@ -608,7 +648,13 @@ function connect(create) {
         if (m.quick) {
           queueEnd = performance.now() + m.wait
           if (page !== 'search') show('search')
-        } else show(page === 'results' ? 'results' : 'lobby')
+        } else {
+          show(page === 'results' ? 'results' : 'lobby')
+          if (autoInvite) {
+            sendInvite(autoInvite)
+            autoInvite = null
+          }
+        }
       }
     }
     if (m.type === 'frame') {
@@ -1028,26 +1074,8 @@ function draw(time) {
       25,
       cyan,
     )
-  } else if (page === 'mode') {
-    title('PLAY WITH FRIENDS')
-    ;[0, 2].forEach((id, i) => {
-      const x = 431 + 418 * i
-      podium(x, 359, 0.42, colors[id])
-      alien(id, x, 229 + wave, 1.19, 0.62, t + i)
-      text(
-        i ? 'Enter a room code' : 'Choose an arena and invite friends',
-        x,
-        570,
-        21,
-      )
-    })
-    text(
-      '3 rounds  •  One life per round  •  Tiebreak if needed',
-      640,
-      651,
-      25,
-      cyan,
-    )
+  } else if (page === 'mode' || page === 'invite') {
+    social.draw(t, wave, code)
   } else if (page === 'aliens') {
     title('CHOOSE YOUR ALIEN')
     names.forEach((n, i) => {
@@ -1177,7 +1205,14 @@ function draw(time) {
         lime,
       )
     })
-    if (me !== room.host) text('Waiting for host to start…', 640, 594, 32, cyan)
+    if (me !== room.host)
+      text(
+        'Waiting for host…',
+        room.players.every(Boolean) ? 640 : 810,
+        604,
+        31,
+        cyan,
+      )
   } else if (page === 'shop') {
     const label = [names, skinNames, emoji][tab]
     text(label[item], 260, 191, 51, gold)
@@ -1293,4 +1328,5 @@ if (invite && /^[A-Z0-9]{6}$/.test(invite)) {
   show('aliens')
   history.replaceState({}, '', '/')
 } else home()
+social.start()
 requestAnimationFrame(draw)
