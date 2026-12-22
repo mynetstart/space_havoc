@@ -127,7 +127,12 @@ export class ArenaRoom extends DurableObject {
       if (!m || typeof m !== 'object') return
       if (!quick && m.type === 'start' && id === this.host && !this.timer)
         this.start()
-      if (m.type === 'move' && this.timer) {
+      if (
+        m.type === 'move' &&
+        this.timer &&
+        this.match.ps[id].alive &&
+        !this.match.breakTime
+      ) {
         const u = this.inputs[id]
         u.updated = Date.now()
         u.x = Number.isFinite(m.x) ? clamp(m.x, -1, 1) : 0
@@ -216,7 +221,10 @@ export class ArenaRoom extends DurableObject {
           })
       }
       while (acc >= dt) {
+        const round = this.match.round
         step(this.match, this.inputs)
+        if (round !== this.match.round)
+          this.inputs = this.inputs.map(() => empty())
         acc -= dt
       }
       if (frame++ % 2 === 0 || this.match.over) {

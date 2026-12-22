@@ -2,7 +2,15 @@
 
 **[Main Space Havoc](https://space-havoc.mynetstart.workers.dev/)**
 
-Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landskap. Empat watak bertarung serentak. Pemain pertama yang mengumpul 5 mata menang. Jika masa 90 saat tamat, skor tertinggi menentukan pemenang. Skor sama di tempat pertama dikira seri.
+Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landskap. Empat watak bersaing dalam tiga pusingan kalah mati.
+
+## Format perlawanan
+
+- Setiap pemain ada satu nyawa setiap pusingan. Cakera yang mengenai sasaran tanpa perlindungan menyingkirkannya sehingga pusingan seterusnya. Pemain yang tersingkir boleh menonton dan menggunakan Next atau Space untuk menukar kamera.
+- Pemain terakhir yang bertahan mendapat satu mata. KO direkodkan berasingan. Jika semua pemain terakhir tersingkir serentak, tiada mata diberikan.
+- Tiga pusingan dimainkan sepenuhnya. Jika mata tertinggi seri, hanya pemain yang berkongsi kedudukan pertama masuk ke pusingan tambahan. Pusingan tambahan diulang sehingga ada seorang pemenang.
+- Setiap pusingan biasa berlangsung sehingga 42 saat. Pusingan tambahan berlangsung sehingga 30 saat. Dalam 18 saat terakhir, ikut bulatan pada radar dan kekal di dalam zon selamat yang semakin kecil. Keluar dari bulatan menyebabkan penyingkiran.
+- Arena berukuran 1,552 × 930 unit permainan. Penghadang di kedua-dua sisi menghalang serangan terus dari titik mula.
 
 ## Cara bermain
 
@@ -27,7 +35,7 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 Cloudflare Worker menghidangkan fail statik dari `public/` dan menghalakan WebSocket `/room/:code` ke satu Durable Object bagi setiap kod bilik. Sambungan `/quick` menggunakan satu penyelaras yang merujuk pemain ke bilik awam terbuka. Setiap perlawanan berjalan dalam Durable Object berasingan. Jika bilik sudah bermula, penyelaras memilih bilik seterusnya. Tiada hos untuk mod awam. Pelayan menjalankan simulasi 30 kali sesaat dan menghantar keadaan permainan kira-kira 15 kali sesaat. Klien menghantar input. Kedudukan, perlanggaran, kiraan masa dan mata dikira oleh pelayan.
 
 - Maksimum empat pemain. Bot mengisi tempat kosong. Alien sama akan ditukar kepada alien lain yang tersedia.
-- Dalam bilik peribadi, jika hos keluar, pemain seterusnya mengambil alih. Bot menggantikan pemain yang terputus semasa perlawanan. Penyertaan baharu dibuka antara pusingan.
+- Dalam bilik peribadi, jika hos keluar, pemain seterusnya mengambil alih. Bot menggantikan pemain yang terputus semasa perlawanan. Rakan baharu boleh masuk di lobi sebelum perlawanan bermula atau selepas perlawanan tamat.
 - Perlawanan sentiasa dalam talian dan diteruskan ketika menu jeda dibuka.
 - Bilik disimpan dalam memori. Bilik kosong dibersihkan dan lobi tanpa perlawanan ditutup selepas tiga minit. Deployment atau restart boleh menamatkan sesi aktif.
 - Nama, tetapan bunyi dan animasi, syiling, permata dan barangan kosmetik disimpan di `localStorage` pelayar. Tiada akaun, transaksi wang sebenar atau penyegerakan inventori antara peranti. Kod bilik membolehkan sesiapa yang memilikinya menyertai lobi.

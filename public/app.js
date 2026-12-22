@@ -1,4 +1,14 @@
-import { names, colors, arenas, empty } from './game.js'
+import {
+  names,
+  colors,
+  arenas,
+  empty,
+  regulation,
+  roundLimit,
+  closeTime,
+  safeRadius,
+  arenaScale,
+} from './game.js'
 import {
   sky,
   c,
@@ -19,6 +29,16 @@ import {
 } from './art.js'
 
 const ui = document.querySelector('#ui')
+let focus = 0
+function spectateNext() {
+  for (let n = 1; n <= g.ps.length; n++) {
+    const next = (focus + n) % g.ps.length
+    if (g.ps[next].alive) {
+      focus = next
+      break
+    }
+  }
+}
 const lime = '#baff32',
   cyan = '#25edff',
   gold = '#ffcb38',
@@ -520,6 +540,13 @@ function show(s) {
       button('Main Menu', 464, 406, 352, 80, home)
       return
     }
+    if (g.breakTime) return
+    if (!g.ps[me].alive) {
+      button('Ⅱ', 1164, 22, 89, 68, pause, '', 33)
+      if (g.ps.filter((p) => p.alive).length > 1)
+        button('Next  ›', 818, 604, 182, 76, spectateNext, '', 28).id = 'watch'
+      return
+    }
     controls()
   } else if (s === 'results') {
     if (mode === 'quick')
@@ -600,7 +627,22 @@ function connect(create) {
           p.disc.fromY = q.disc.y
         }
       }
-      if (g.over) finish()
+      if (g.over) {
+        finish()
+        return
+      }
+      const nextRound = g.round !== old.round
+      const dropped = old.ps[me].alive && !g.ps[me].alive
+      const ended = g.breakTime && !old.breakTime
+      if (nextRound) {
+        view = makeView()
+        focus = me
+        beep(360, 0.18)
+      }
+      if (g.ps[me].alive) focus = me
+      else if (!g.ps[focus].alive) spectateNext()
+      if (ended) beep(g.winner === me ? 855 : 320, 0.3)
+      if (nextRound || dropped || ended) show('battle')
     }
   }
   ws.onclose = () => {
@@ -615,6 +657,7 @@ function startRoom() {
   socket.send('{"type":"start"}')
 }
 function begin(state) {
+  focus = me
   g = state
   latest = null
   paused = false
@@ -711,6 +754,13 @@ window.addEventListener('keydown', (e) => {
     return
   }
   if (paused) return
+  if (g.breakTime || !g.ps[me].alive) {
+    if (!g.breakTime && e.code === 'Space' && !e.repeat) {
+      e.preventDefault()
+      spectateNext()
+    }
+    return
+  }
   e.preventDefault()
   keys[e.code] = true
   if (!e.repeat) {
@@ -731,7 +781,14 @@ function aim(e) {
   move.angle = aimAngle(view, g.ps[me], targetX, targetY)
 }
 ui.onpointerdown = (e) => {
-  if (page !== 'battle' || paused || e.target !== ui) return
+  if (
+    page !== 'battle' ||
+    paused ||
+    e.target !== ui ||
+    !g.ps[me].alive ||
+    g.breakTime
+  )
+    return
   aim(e)
   clickFire = true
   pressUntil = performance.now() + 150
@@ -789,7 +846,7 @@ function transmit(force = true) {
   lastInput = message
 }
 function renderBattle(t, elapsed) {
-  if (!paused) transmit(false)
+  if (!paused && g.ps[me].alive && !g.breakTime) transmit(false)
   let scene = g
   if (socket && latest) {
     const f = Math.min(1, Math.max(0, (t - received) * 15))
@@ -810,33 +867,85 @@ function renderBattle(t, elapsed) {
       })),
     }
   }
-  battlefield(scene, me, t, elapsed, view, user.motion, cue)
-  box(371, 7, 538, 69, 33, '#0c1038ee', cyan, 3)
+  battlefield(scene, me, t, elapsed, view, user.motion, cue, focus)
+  const extra = g.round > regulation
+  const alive = g.ps.filter((p) => p.alive).length
+  const meAlive = g.ps[me].alive
+  const secs = Math.max(0, Math.ceil(roundLimit(g.round) - Math.max(g.t, 0)))
+  const label = extra
+    ? 'TIEBREAK ' + (g.round - regulation)
+    : 'ROUND ' + g.round + ' / ' + regulation
+  const roundColor = extra ? gold : cyan
+  const closing = secs <= closeTime
+  box(359, 7, 562, 69, 30, '#0b1036f5', roundColor, 3)
   g.ps.forEach((p, i) => {
-    alien(p.alien, 430 + i * 128, 44, 0.376, 0, t, true)
-    const flash = view.runners[i].score
-    text(
-      p.score,
-      486 + i * 128,
-      42,
-      38 + Math.sin(flash * Math.PI) * 12,
-      flash ? gold : i === me ? lime : '#fff',
-    )
-    if (i === me) box(402 + 128 * i, 68, 95, 5, 3, lime)
+    const x = 410 + i * 134
+    c.save()
+    c.globalAlpha = p.alive ? 1 : 0.4
+    alien(p.alien, x, 44, 0.37, 0, t, true)
+    c.restore()
+    if (!p.alive) text('×', x, 42, 39, '#ff6595', navyColor, 4)
+    text(p.score, x + 64, 41, 37, p.alive && i === me ? lime : '#fff')
+    if (i === me) box(x - 18, 68, 94, 5, 3, lime)
+    if (i < 3) box(x + 99, 24, 2, 33, 1, '#ffffff36')
   })
-  const secs = Math.ceil(90 - Math.max(g.t, 0))
-  box(505, 73, 270, 36, 18, '#0c1038ee', cyan, 2)
+  box(419, 75, 442, 43, 21, '#0c1038ef', roundColor, 2)
+  text(label, 515, 96, 21, roundColor)
   text(
-    'FIRST TO 5    ' +
-      Math.floor(secs / 60) +
-      ':' +
-      String(secs % 60).padStart(2, '0'),
-    640,
-    90,
-    22,
+    '0:' + String(secs).padStart(2, '0'),
+    648,
+    96,
+    24,
+    closing ? '#ffad5a' : '#fff',
   )
-  if (g.t < 0) {
-    text(arenas[g.arena].toUpperCase(), 640, 232, 35, cyan)
+  text(alive + ' LEFT', 782, 96, 21, lime)
+  if (!paused && g.breakTime) {
+    const champion = g.champion >= 0
+    const idx = champion ? g.champion : g.winner
+    const decide = g.round >= regulation && !champion
+    const tint = champion ? gold : roundColor
+    box(0, 0, 1280, 720, 0, '#090b2b99')
+    box(308, 187, 664, 342, 48, '#111339f5', tint, 4)
+    text(
+      champion
+        ? 'CHAMPION'
+        : g.winner < 0
+          ? 'ROUND DRAW'
+          : 'ROUND ' + g.round + ' WINNER',
+      640,
+      236,
+      39,
+      tint,
+    )
+    if (idx >= 0) {
+      alien(g.ps[idx].alien, 640, 339 + Math.sin(t * 6) * 4, 0.78, 1, t)
+      text(
+        g.ps[idx].name + (idx === me ? '  (YOU)' : ''),
+        640,
+        451,
+        33,
+        colors[g.ps[idx].alien],
+      )
+    } else {
+      text('No survivors!', 640, 338, 48, gold)
+      text('No point awarded', 640, 411, 26)
+    }
+    const next = champion
+      ? 'Final standings'
+      : decide
+        ? 'Tiebreak'
+        : 'Round ' + (g.round + 1)
+    text(next + ' in ' + Math.ceil(g.breakTime) + 's', 640, 494, 22)
+  } else if (!paused && g.t < 0) {
+    text(
+      (extra ? 'TIEBREAK' : 'ROUND ' + g.round) +
+        '  •  ' +
+        arenas[g.arena].toUpperCase(),
+      640,
+      230,
+      36,
+      roundColor,
+    )
     text(
       Math.ceil(-g.t),
       640,
@@ -844,15 +953,49 @@ function renderBattle(t, elapsed) {
       90 + (user.motion ? Math.sin((-g.t % 1) * Math.PI) * 30 : 0),
       gold,
     )
-    text('Catch your disc to throw again faster!', 640, 431, 28)
+    text(
+      !meAlive
+        ? 'Spectating the tied leaders'
+        : extra
+          ? 'Last survivor wins the match'
+          : 'One life. Last survivor wins the round.',
+      640,
+      431,
+      29,
+    )
+  } else if (!paused) {
+    if (g.t < 0.48) text('GO!', 640, 310, 90, lime)
+    if (closing) {
+      const p = g.ps[focus]
+      const danger =
+        safeRadius(g) - Math.hypot(p.x - g.center.x, p.y - g.center.y) < 180
+      box(459, 132, 362, 40, 20, '#410b33ef', '#ff557e', 2)
+      text(
+        danger ? 'MOVE INSIDE THE RING' : 'ZONE CLOSING',
+        640,
+        152,
+        22,
+        '#ffdf79',
+      )
+    }
+    if (!meAlive) {
+      box(280, 604, 514, 76, 29, '#090e32ef', colors[g.ps[focus].alien], 3)
+      text(
+        extra ? 'SPECTATING  •  TIEBREAK' : 'KNOCKED OUT  •  SPECTATING',
+        537,
+        626,
+        20,
+        cyan,
+      )
+      text(g.ps[focus].name, 537, 657, 30)
+    }
   }
-  if (g.t >= 0 && g.t < 0.48) text('GO!', 640, 310, 90, lime)
   if (paused) {
     box(0, 0, 1280, 720, 0, '#04062bc9')
     text('MATCH IN PROGRESS', 640, 198, 59)
     if (socket)
       text('The round continues while this menu is open.', 640, 541, 22)
-  } else {
+  } else if (meAlive && !g.breakTime) {
     const p = g.ps[me]
     document
       .querySelector('#dash')
@@ -899,7 +1042,7 @@ function draw(time) {
       )
     })
     text(
-      'First to 5 points wins  •  Empty slots fill with bots',
+      '3 rounds  •  One life per round  •  Tiebreak if needed',
       640,
       651,
       25,
@@ -939,7 +1082,7 @@ function draw(time) {
     arenas.forEach((a, i) => {
       const x = 60 + i * 295
       box(x, 145, 276, 355, 28, '#130e45eb')
-      at(x + 138, 286, 0.203, 0, () => {
+      at(x + 138, 286, 0.203 / arenaScale, 0, () => {
         c.scale(1, 1.27)
         floor(i, 3.55 + Math.sin(t) * 0.24)
       })
@@ -998,9 +1141,9 @@ function draw(time) {
       }
     })
     text(
-      count === 4
-        ? 'Match found!'
-        : 'Bots fill open slots in ' + Math.ceil(left / 1000) + 's',
+      count === 4 || left <= 0
+        ? 'Starting match…'
+        : 'Match starts in ' + Math.ceil(left / 1000) + 's',
       640,
       500,
       32,
@@ -1024,7 +1167,7 @@ function draw(time) {
         4,
       )
       if (p) alien(p.alien, x, 324 + wave, 0.82, 0.4, t)
-      else text('BOT', x, 330, 43, '#ab9bdb')
+      else text('?', x, 330, 49, '#ab9bdb')
       text(p?.name || 'Open slot', x, 438, 23)
       text(
         (i === me ? 'YOU  ' : '') + (i === room.host ? 'HOST' : ''),
@@ -1075,11 +1218,7 @@ function draw(time) {
         colors[i % 4],
       )
     text(
-      ranking[0].score === ranking[1].score
-        ? 'DRAW'
-        : ranking[0].score === g.ps[me].score
-          ? 'VICTORY!'
-          : 'MATCH RESULTS',
+      g.champion === me ? 'VICTORY!' : 'MATCH RESULTS',
       640,
       51,
       62,
@@ -1088,6 +1227,8 @@ function draw(time) {
       10,
     )
     podium(640, 265, 0.39, gold)
+    text(g.round + ' ROUNDS', 287, 259, 22, cyan)
+    text('ROUND WINS', 974, 259, 22, cyan)
     for (const s of [-1, 1])
       for (let i = 0; i < 5; i++)
         star(
@@ -1126,11 +1267,12 @@ function draw(time) {
       alien(p.alien, 440, y + 4, 0.33, 0, t, true)
       text(
         p.name + (p === g.ps[me] ? '  (you)' : ''),
-        636,
+        612,
         y,
-        25,
+        p.name.length > 9 ? 19 : 23,
         p === g.ps[me] ? lime : '#fff',
       )
+      text(p.kos + ' KO', 810, y, 19, '#ffc864')
       text(p.score, 911, y, 28)
       c.restore()
     })

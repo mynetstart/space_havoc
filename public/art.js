@@ -1,4 +1,14 @@
-import { colors, hazard, bounds, cover, clamp } from './game.js'
+import {
+  colors,
+  hazard,
+  bounds,
+  cover,
+  clamp,
+  arenaScale,
+  safeRadius,
+  roundLimit,
+  closeTime,
+} from './game.js'
 const canvas = document.querySelector('#art')
 export let c = canvas.getContext('2d')
 const tau = Math.PI * 2
@@ -622,6 +632,8 @@ function bake(arena) {
   c.setLineDash([24, 9])
   oval(0, 0, 126, 126, null, accent + '47', 7)
   c.setLineDash([])
+  // The deck is a scaled texture, colliders stay in simulation units.
+  c.scale(1 / arenaScale, 1 / arenaScale)
   for (const b of cover[arena]) {
     oval(b.x, b.y + 11, b.r + 10, b.r + 8, '#07091d88')
     oval(b.x, b.y, b.r + 7, b.r + 7, navy, accent + '77', 3)
@@ -703,8 +715,15 @@ function bumper(arena, b, t) {
 }
 export function floor(arena, t) {
   const col = neon[arena]
-  c.drawImage(decks[arena] || bake(arena), -640, -420)
-  box(-589, -371, 1178, 742, 47)
+  const s = arenaScale
+  c.drawImage(
+    decks[arena] || bake(arena),
+    -640 * s,
+    -420 * s,
+    1280 * s,
+    880 * s,
+  )
+  box(-589 * s, -371 * s, 1178 * s, 742 * s, 47 * s)
   c.save()
   c.clip()
   const h = hazard(arena, t)
@@ -717,10 +736,10 @@ export function floor(arena, t) {
           [12, '#ff255e'],
           [4, white],
         ])
-          stroke(-730, 0, 730, 0, f, w)
+          stroke(-730 * s, 0, 730 * s, 0, f, w)
       } else {
         c.setLineDash([14, 11])
-        stroke(-730, 0, 730, 0, '#ffc950a8', 3)
+        stroke(-730 * s, 0, 730 * s, 0, '#ffc950a8', 3)
         c.setLineDash([])
       }
       oval(0, 0, 44, 44, navy, '#8694c8', 5)
@@ -930,7 +949,7 @@ function sparkles(view, t, who) {
     ) {
       c.globalAlpha = Math.min(1, 3 * (1 - life))
       text(
-        hit ? (e.by === who ? '+1' : 'HIT') : 'BOOST',
+        hit ? (e.by === who ? 'KO!' : 'OUT') : 'BOOST',
         e.x,
         e.y - 67 - life * 64,
         33 + 6 * Math.sin(life * Math.PI),
@@ -940,15 +959,41 @@ function sparkles(view, t, who) {
     c.globalAlpha = 1
   }
 }
-export function battlefield(g, me, t, elapsed, view, motion, play) {
-  const hero = g.ps[me]
+function ring(g, t) {
+  if (g.t < roundLimit(g.round) - closeTime) return
+  const { x, y } = g.center,
+    r = safeRadius(g)
+  c.save()
+  box(
+    -589 * arenaScale,
+    -371 * arenaScale,
+    1178 * arenaScale,
+    742 * arenaScale,
+    47 * arenaScale,
+  )
+  c.clip()
+  c.beginPath()
+  c.rect(-900, -560, 1800, 1120)
+  c.moveTo(x + r, y)
+  c.arc(x, y, r, 0, tau)
+  c.fillStyle = '#ec186a55'
+  c.fill('evenodd')
+  oval(x, y, r, r, null, '#ff3184a8', 14)
+  oval(x, y, r, r, null, '#fff5cf', 3.5)
+  c.setLineDash([22, 15])
+  c.lineDashOffset = -t * 48
+  oval(x, y, r + 10, r + 10, null, '#ff8b53', 5)
+  c.restore()
+}
+export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
+  const hero = g.ps[focus] || g.ps[me]
   const factor = 1 - Math.exp(-elapsed * 8)
   const approach = clamp((g.t + 1.65) / 1.25, 0, 1)
   const blend = motion ? approach * approach * (3 - 2 * approach) : 1
-  view.zoom = 0.795 + blend * 0.315
+  view.zoom = 0.55 + blend * (g.ps[me].alive ? 0.5 : 0.36)
   const pan = motion ? factor : 1
-  view.x += (hero.x * 0.57 * blend - view.x) * pan
-  view.y += (hero.y * 0.63 * blend - view.y) * pan
+  view.x += (hero.x * 0.71 * blend - view.x) * pan
+  view.y += (hero.y * 0.74 * blend - view.y) * pan
   view.particles = view.particles.filter((e) => t - e.birth < e.duration)
   for (const e of g.events) {
     if (e.id <= view.seq) continue
@@ -956,7 +1001,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play) {
     const col = colors[g.ps[e.by < 0 ? e.who : e.by].alien]
     if (e.type === 'throw') view.runners[e.who].cast = 1
     if (e.type === 'hit') {
-      view.runners[e.by].score = 1
+      if (e.by >= 0) view.runners[e.by].score = 1
       if (e.who === me || e.by === me) view.shake = e.by === me ? 4 : 7
     }
     if (e.type === 'dash') view.runners[e.who].after = []
@@ -976,6 +1021,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play) {
     c.scale(1, 0.87)
     c.translate(-view.x, -view.y)
     floor(g.arena, Math.max(0, g.t))
+    ring(g, t)
     if (g.pickup) {
       const { x, y } = g.pickup
       oval(x, y + 6, 39, 15, '#baff353e', '#baff35', 2)
@@ -1011,6 +1057,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play) {
       const p = g.ps[i],
         r = view.runners[i],
         col = colors[p.alien]
+      if (!p.alive) continue
       const travel = Math.hypot((r.x ?? p.x) - p.x, (r.y ?? p.y) - p.y)
       r.x = p.x
       r.y = p.y
@@ -1066,12 +1113,12 @@ export function battlefield(g, me, t, elapsed, view, motion, play) {
             10,
             goldColor,
           )
-      if (i === me) {
+      if (i === focus) {
         const y = p.y - 115 + Math.sin(t * 5) * 3
         poly([p.x - 10, y, p.x + 10, y, p.x, y + 11], col, white, 2)
-        if (g.t < 1) text('YOU', p.x, y - 16, 21, white)
+        if (g.t < 1 && i === me) text('YOU', p.x, y - 16, 21, white)
       } else if (g.t < 1) {
-        text(p.bot ? 'BOT' : p.name, p.x, p.y - 112, 18, col)
+        text(p.name, p.x, p.y - 112, 18, col)
       }
     }
     g.ps.forEach((p, i) => {
@@ -1102,7 +1149,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play) {
   })
   // Keep direction cues clear of the lower touch controls and the score bar.
   for (const [i, p] of g.ps.entries()) {
-    if (i === me) continue
+    if (i === focus || !p.alive) continue
     const px = (p.x - view.x) * view.zoom + view.sx
     const py = (p.y - view.y) * view.zoom * 0.87 + view.sy - 48
     const top =
@@ -1122,11 +1169,29 @@ export function battlefield(g, me, t, elapsed, view, motion, play) {
   at(109, 72, 1, 0, () => {
     const sx = 74 / bounds.x,
       sy = 42 / bounds.y
-    for (const b of cover[g.arena]) oval(b.x * sx, b.y * sy, 5, 5, '#8998c489')
+    if (g.t > roundLimit(g.round) - closeTime) {
+      c.save()
+      box(-85, -52, 170, 104, 16)
+      c.clip()
+      const r = safeRadius(g)
+      oval(
+        g.center.x * sx,
+        g.center.y * sy,
+        r * sx,
+        r * sy,
+        '#3cffe017',
+        '#ff7a91',
+        2,
+      )
+      star(g.center.x * sx, g.center.y * sy, 5, white)
+      c.restore()
+    }
+    for (const b of cover[g.arena]) oval(b.x * sx, b.y * sy, 4, 4, '#8998c489')
     if (g.pickup) star(g.pickup.x * sx, g.pickup.y * sy, 7, '#c1ff43')
     for (const [i, p] of g.ps.entries()) {
+      if (!p.alive) continue
       oval(p.x * sx, p.y * sy, 5.8, 5.8, colors[p.alien], navy, 1.5)
-      if (i === me)
+      if (i === focus)
         oval(
           p.x * sx,
           p.y * sy,
