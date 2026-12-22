@@ -1,0 +1,13 @@
+{
+  "name": "space-havoc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.js",
+    "smoke": "node test/room.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": { "wrangler": "4.176.2" },
+  "engines": { "node": ">=22.13" }
+}
