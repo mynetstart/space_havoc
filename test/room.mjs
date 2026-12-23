@@ -23,7 +23,7 @@ async function connect(query) {
     if (m.type === 'frame') {
       ws.frame = m.state
       // Observe the motion over time, even if another handshake takes seconds.
-      if (ws.frame.ps[1].x > -490) ws.moved = true
+      if (ws.frame.ps[1].x > -650) ws.moved = true
     }
   }
   ws.onerror = (e) => console.error(e.message)

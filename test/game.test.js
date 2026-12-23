@@ -8,6 +8,12 @@ import {
   bounds,
   cover,
   roundLimit,
+  spots,
+  bend,
+  throwRange,
+  lockOn,
+  closeTime,
+  safeRadius,
 } from '../public/game.js'
 function setup(arena = 0) {
   const g = game(arena, [
@@ -32,7 +38,7 @@ test('disc returns to hand and can be thrown again', () => {
 })
 test('one disc knocks out an opponent until the next round without awarding a win', () => {
   const g = setup()
-  g.ps[1].y = 115
+  g.ps[1].y = g.ps[0].y - 180
   step(g, [{ ...empty(), fire: true }])
   for (let i = 0; i < 28; i++) step(g, [])
   assert.equal(g.ps[1].alive, false)
@@ -106,10 +112,10 @@ test('simultaneous final hits give neither side the point', () => {
 test('dash cooldown, pickup and timer', () => {
   const g = setup()
   const p = g.ps[0]
-  g.pickup = { x: p.x, y: p.y }
+  g.pickups = [{ x: p.x, y: p.y, kind: 'boost' }]
   step(g, [{ ...empty(), dash: true }])
   assert.ok(p.power > 0 && p.dash > 0)
-  assert.equal(g.pickup, null)
+  assert.equal(g.pickups.length, 0)
   const before = p.dash
   step(g, [{ ...empty(), dash: true }])
   assert.ok(p.dash < before)
@@ -139,14 +145,14 @@ test('new arena extends past old limits and cover stops outbound shots', () => {
   const g = setup(),
     p = g.ps[0],
     b = cover[0][0]
-  p.x = -645
+  p.x = b.x - 320
   p.y = b.y
   for (let i = 0; i < 4; i++) step(g, [{ ...empty(), x: -1 }])
-  assert.ok(p.x < -650)
+  assert.ok(p.x < b.x - 320)
   step(g, [{ ...empty(), fire: true, angle: 0 }])
   for (let i = 0; i < 10; i++) step(g, [])
   assert.ok(g.events.some((e) => e.type === 'spark'))
-  for (let i = 0; i < 38; i++) step(g, [{ ...empty(), x: 1 }])
+  for (let i = 0; i < 60; i++) step(g, [{ ...empty(), x: 1 }])
   assert.ok(p.x <= b.x - b.r - 25)
   assert.equal(p.disc, null)
 })
@@ -165,5 +171,101 @@ test('opening lanes block automatic throws between stationary spawn points', () 
     step(g, g.ps.map(() => ({ ...empty(), fire: true })))
     for (let i = 0; i < 35; i++) step(g, [])
     assert.ok(g.ps.every((p) => p.alive && !p.disc))
+  }
+})
+
+// Two rivals in the open, away from bumpers and hazards.
+function duel(distance = 400) {
+  const g = setup()
+  const [p, q] = g.ps
+  g.ps[2].alive = g.ps[3].alive = false
+  g.pickups = []
+  Object.assign(p, { x: -distance / 2, y: 95 })
+  Object.assign(q, { x: distance / 2, y: 95 })
+  return { g, p, q }
+}
+test('throws aimed at a distant point land there despite the curve', () => {
+  for (const d of [200, 400, 460]) {
+    const { g, p, q } = duel(d)
+    step(g, [{ ...empty(), fire: true, angle: -bend(d, throwRange(p)) }])
+    for (let i = 0; i < 20; i++) step(g, [])
+    assert.equal(q.alive, false, 'distance ' + d)
+  }
+})
+test('automatic throws ignore rivals behind cover and lead moving ones', () => {
+  const g = setup(),
+    [p, near, far] = g.ps,
+    b = cover[0][0]
+  g.ps[3].alive = false
+  Object.assign(p, { x: b.x - 150, y: b.y })
+  Object.assign(near, { x: b.x + 150, y: b.y })
+  Object.assign(far, { x: b.x - 150, y: b.y + 330 })
+  assert.equal(lockOn(g, p), far)
+  const { g: h, p: a, q } = duel(400)
+  q.vy = 300
+  step(h, [{ ...empty(), fire: true }])
+  const lead = a.disc.angle
+  q.vy = -300
+  a.disc = null
+  a.cool = 0
+  step(h, [{ ...empty(), fire: true }])
+  assert.ok(lead > a.disc.angle)
+})
+test('a guard absorbs exactly one disc but not the zone', () => {
+  const { g, p, q } = duel()
+  q.guard = 1
+  p.disc = { x: q.x - 45, y: q.y, age: 0.1, angle: 0 }
+  step(g, [])
+  assert.ok(q.alive && !q.guard && q.shield > 0)
+  q.shield = 0
+  p.disc = { x: q.x - 45, y: q.y, age: 0.1, angle: 0 }
+  step(g, [])
+  assert.equal(q.alive, false)
+  assert.equal(p.kos, 1)
+  const z = setup()
+  z.ps[0].guard = 1
+  z.t = roundLimit(1)
+  step(z, [])
+  assert.equal(z.ps[0].alive, false)
+})
+test('dashing through a disc survives and refunds the dash once', () => {
+  const { g, p, q } = duel()
+  p.disc = { x: q.x - 45, y: q.y, age: 0.1, angle: 0 }
+  step(g, [empty(), { ...empty(), y: 1, dash: true }])
+  assert.ok(q.alive && q.dash <= 0.6)
+  assert.equal(g.events.filter((e) => e.type === 'dodge').length, 1)
+})
+test('outbound discs that meet are both turned back', () => {
+  const { g, p, q } = duel()
+  p.disc = { x: -40, y: 95, age: 0.1, angle: 0 }
+  q.disc = { x: 40, y: 95, age: 0.1, angle: Math.PI }
+  step(g, [])
+  assert.ok(g.events.some((e) => e.type === 'clash'))
+  for (let i = 0; i < 40; i++) step(g, [])
+  assert.ok(p.alive && q.alive && !p.disc && !q.disc)
+})
+test('bumpers leave spawns, pickups and passages clear', () => {
+  for (const [a, list] of cover.entries()) {
+    const g = game(a, [])
+    const points = [...g.ps, ...g.pickups, ...spots.map(([x, y]) => ({ x, y }))]
+    for (const [i, b] of list.entries()) {
+      for (const p of points)
+        assert.ok(Math.hypot(p.x - b.x, p.y - b.y) > b.r + 45, 'arena ' + a)
+      for (const o of list.slice(i + 1))
+        assert.ok(Math.hypot(o.x - b.x, o.y - b.y) > b.r + o.r + 60)
+      assert.ok(Math.abs(b.y) + b.r + 25 < bounds.y)
+      assert.ok(Math.abs(b.x) + b.r + 25 < bounds.x)
+    }
+  }
+})
+test('the zone covers the whole field until it starts to close', () => {
+  for (let i = 0; i < 40; i++) {
+    const g = game(i % 4, [])
+    g.t = roundLimit(1) - closeTime
+    const far = Math.hypot(
+      bounds.x + Math.abs(g.center.x),
+      bounds.y + Math.abs(g.center.y),
+    )
+    assert.ok(safeRadius(g) > far)
   }
 })

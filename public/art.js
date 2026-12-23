@@ -7,6 +7,11 @@ import {
   cover,
   clamp,
   arenaScale,
+  bend,
+  throwRange,
+  lockOn,
+  threat,
+  strikes,
   safeRadius,
   roundLimit,
   closeTime,
@@ -337,7 +342,7 @@ const decks = []
 const neon = ['#26deff', '#ffac46', '#e27aff', '#58ffaf']
 function bake(arena) {
   const deck = document.createElement('canvas')
-  const quality = 1.35
+  const quality = 1.7
   deck.width = 1280 * quality
   deck.height = 880 * quality
   const main = c
@@ -377,8 +382,12 @@ function bake(arena) {
   box(-589, -371, 1178, 742, 47, lin(-370, 740, base, shade), navy, 3)
   c.save()
   c.clip()
-  for (let i = -5; i <= 5; i++)
-    for (let j = -3; j <= 3; j++) {
+  // Tiles keep their world size, so a larger field reads as more floor.
+  const tile = 151 / arenaScale
+  c.save()
+  c.scale(tile / 108, tile / 108)
+  for (let i = -8; i <= 8; i++)
+    for (let j = -5; j <= 5; j++) {
       const x = i * 108,
         y = j * 108
       const k = (Math.abs(i) + Math.abs(j)) % 3
@@ -421,6 +430,7 @@ function bake(arena) {
         }
       }
     }
+  c.restore()
   for (const s of [-1, 1]) {
     for (const d of [-1, 1]) {
       at(s * 408, d * 212, 1, 0, () => {
@@ -631,24 +641,25 @@ export function floor(arena, t) {
   c.save()
   c.clip()
   for (const d of [-1, 1]) {
-    const u = ((t * 218) % 1730) - 865
-    aura(d * u, d * 512, 108, col + '40')
+    const u = ((t * 218) % (1236 * s)) - 618 * s
+    const lane = 366 * s
+    aura(d * u, d * lane, 108, col + '40')
     for (let j = 0; j < 3; j++) {
       const x = d * (u - j * 25)
       poly(
         [
           x,
-          498 * d,
+          (lane - 14) * d,
           x + 10 * d,
-          511 * d,
+          lane * d,
           x,
-          524 * d,
+          (lane + 13) * d,
           x - 8 * d,
-          524 * d,
+          (lane + 13) * d,
           x + 2 * d,
-          511 * d,
+          lane * d,
           x - 8 * d,
-          498 * d,
+          (lane - 14) * d,
         ],
         col + 'ac',
       )
@@ -692,67 +703,69 @@ export function floor(arena, t) {
       oval(0, 0, 67, 67, null, '#9f55ff', 3)
     })
   } else {
-    oval(h.x, h.y, h.r, h.r, h.active ? col + '60' : col + '1a', col, 5)
-    const ring = h.r * (0.7 + 0.23 * Math.sin(t * 7))
-    oval(h.x, h.y, ring, ring, null, col, 3)
-    if (arena === 1) {
-      const y = h.y - 198 * Math.max(0, 3.25 - (t % 4))
-      if (!h.active) {
-        text('!', h.x, h.y, 54, goldColor)
-        poly([h.x - 20, y, h.x + 53, y - 120, h.x + 23, y], '#ff7813')
-        bumper(1, { x: h.x, y, r: 32 }, t)
-      } else {
-        aura(h.x, h.y, 180, '#ff7900df')
-        for (let i = 0; i < 12; i++) {
-          const r = ((t % 4) - 3.2) * 140
-          star(
-            h.x + Math.cos((i * tau) / 12) * r,
-            h.y + Math.sin((i * tau) / 12) * r,
-            8,
-            '#ffffba',
-          )
+    for (const h of strikes(arena, hazard(arena, t))) {
+      oval(h.x, h.y, h.r, h.r, h.active ? col + '60' : col + '1a', col, 5)
+      const ring = h.r * (0.7 + 0.23 * Math.sin(t * 7))
+      oval(h.x, h.y, ring, ring, null, col, 3)
+      if (arena === 1) {
+        const y = h.y - 198 * Math.max(0, 3.25 - (t % 4))
+        if (!h.active) {
+          text('!', h.x, h.y, 54, goldColor)
+          poly([h.x - 20, y, h.x + 53, y - 120, h.x + 23, y], '#ff7813')
+          bumper(1, { x: h.x, y, r: 32 }, t)
+        } else {
+          aura(h.x, h.y, 180, '#ff7900df')
+          for (let i = 0; i < 12; i++) {
+            const r = ((t % 4) - 3.2) * 140
+            star(
+              h.x + Math.cos((i * tau) / 12) * r,
+              h.y + Math.sin((i * tau) / 12) * r,
+              8,
+              '#ffffba',
+            )
+          }
         }
-      }
-    } else {
-      poly(
-        [
-          h.x - 85,
-          h.y,
-          h.x - 29,
-          h.y - 125,
-          h.x + 29,
-          h.y - 125,
-          h.x + 85,
-          h.y,
-        ],
-        lin(h.y - 125, 125, '#92ff62ad', '#9fff672b'),
-      )
-      oval(
-        h.x,
-        h.y - 123,
-        32,
-        31,
-        lin(h.y - 150, 52, '#edfffa', '#03e680', '#03696c'),
-        white,
-        2,
-      )
-      oval(
-        h.x,
-        h.y - 106,
-        66,
-        20,
-        lin(h.y - 125, 43, '#fff', '#7689cc', '#0b1236'),
-        col,
-        3,
-      )
-      for (let i = 0; i < 6; i++)
-        oval(
-          h.x + 52 * Math.cos((i * tau) / 6 + t),
-          h.y - 103 + 13 * Math.sin((i * tau) / 6 + t),
-          6,
-          4,
-          col,
+      } else {
+        poly(
+          [
+            h.x - 85,
+            h.y,
+            h.x - 29,
+            h.y - 125,
+            h.x + 29,
+            h.y - 125,
+            h.x + 85,
+            h.y,
+          ],
+          lin(h.y - 125, 125, '#92ff62ad', '#9fff672b'),
         )
+        oval(
+          h.x,
+          h.y - 123,
+          32,
+          31,
+          lin(h.y - 150, 52, '#edfffa', '#03e680', '#03696c'),
+          white,
+          2,
+        )
+        oval(
+          h.x,
+          h.y - 106,
+          66,
+          20,
+          lin(h.y - 125, 43, '#fff', '#7689cc', '#0b1236'),
+          col,
+          3,
+        )
+        for (let i = 0; i < 6; i++)
+          oval(
+            h.x + 52 * Math.cos((i * tau) / 6 + t),
+            h.y - 103 + 13 * Math.sin((i * tau) / 6 + t),
+            6,
+            4,
+            col,
+          )
+      }
     }
   }
   c.restore()
@@ -843,6 +856,7 @@ export function makeView() {
     sy: 395,
     seq: 0,
     particles: [],
+    feed: [],
     shake: 0,
     boost: 0,
     runners: [0, 1, 2, 3].map(() => ({
@@ -857,10 +871,26 @@ export function makeView() {
 // Both projection and inverse pointer mapping use the same camera tilt.
 const tilt = 0.775
 export function aimAngle(view, player, x, y) {
-  return Math.atan2(
-    (y - view.sy) / (view.zoom * tilt) + view.y - player.y,
-    (x - view.sx) / view.zoom + view.x - player.x,
-  )
+  const dx = (x - view.sx) / view.zoom + view.x - player.x,
+    dy = (y - view.sy) / (view.zoom * tilt) + view.y - player.y
+  const angle =
+    Math.atan2(dy, dx) - bend(Math.hypot(dx, dy), throwRange(player))
+  // The server accepts angles between -PI and PI only.
+  return angle < -Math.PI ? angle + tau : angle
+}
+export const pickupInfo = {
+  boost: { color: '#baff33', dark: '#50c146', label: 'BOOST' },
+  guard: { color: '#41e4ff', dark: '#2371d8', label: 'SHIELD' },
+  mega: { color: '#ff62d2', dark: '#a02bd0', label: 'MEGA DISC' },
+}
+// Words shown over the local player when something happens to them.
+const callout = (e, who) => {
+  if (e.type === 'hit') return e.by === who ? 'KO!' : e.who === who && 'OUT'
+  if (e.type === 'clash') return (e.by === who || e.who === who) && 'CLASH!'
+  if (e.type === 'block') return (e.by === who || e.who === who) && 'BLOCKED!'
+  if (e.who !== who) return
+  if (e.type === 'power') return pickupInfo[e.kind].label
+  if (e.type === 'dodge') return 'DODGE!'
 }
 function sparkles(view, t, who) {
   for (const e of view.particles) {
@@ -881,13 +911,11 @@ function sparkles(view, t, who) {
         j % 2 ? e.color : white,
       )
     }
-    if (
-      (hit && (e.by === who || e.who === who)) ||
-      (e.type === 'power' && e.who === who)
-    ) {
+    const word = callout(e, who)
+    if (word) {
       c.globalAlpha = Math.min(1, 3 * (1 - life))
       text(
-        hit ? (e.by === who ? 'KO!' : 'OUT') : 'BOOST',
+        word,
         clamp(e.x, view.x - 465 / view.zoom, view.x + 465 / view.zoom),
         clamp(
           e.y - 67 - life * 64,
@@ -915,7 +943,7 @@ function ring(g, t) {
   )
   c.clip()
   c.beginPath()
-  c.rect(-900, -560, 1800, 1120)
+  c.rect(-1200, -800, 2400, 1600)
   c.moveTo(x + r, y)
   c.arc(x, y, r, 0, tau)
   c.fillStyle = '#ec186a55'
@@ -927,15 +955,73 @@ function ring(g, t) {
   oval(x, y, r + 10, r + 10, null, '#ff8b53', 5)
   c.restore()
 }
+function pickup({ x, y, kind }, t) {
+  const { color, dark } = pickupInfo[kind]
+  oval(x, y + 6, 39, 15, color + '3e', color, 2)
+  at(
+    x,
+    y - 21 + 6 * Math.sin(t * 4),
+    1,
+    0.22 + 0.1 * Math.sin(t * 3),
+    () => {
+      aura(0, 0, 68, color + 'bb')
+      box(-16, -25, 32, 50, 10, lin(-24, 48, white, dark, '#113a64'), white, 2)
+      for (const d of [-1, 1])
+        box(-16, d * 22 - 5, 32, 10, 3, goldColor, white, 2)
+      if (kind === 'guard')
+        poly([0, -15, 11, -10, 9, 6, 0, 15, -9, 6, -11, -10], color, navy, 1.5)
+      else if (kind === 'mega') {
+        oval(0, 0, 12, 12, color, navy, 1.5)
+        oval(0, 0, 5, 5, white)
+      } else
+        poly(
+          [2, -15, -10, 3, 0, 3, -4, 16, 10, -3, 2, -3, 7, -15],
+          '#edff65',
+          '#417024',
+          1,
+        )
+    },
+  )
+}
+// Corner brackets mark the rival that an automatic throw will go for.
+function lockMarker(g, me, t) {
+  const p = g.ps[me]
+  if (!p.alive || g.t < 0 || g.breakTime) return
+  const q = lockOn(g, p)
+  if (!q) return
+  const ready = !p.disc && !p.cool && !p.stun
+  const r = 50 + (ready ? 4 * Math.sin(t * 9) : 0)
+  c.globalAlpha = ready ? 1 : 0.4
+  for (const a of [-1, 1])
+    for (const b of [-1, 1]) {
+      const x = q.x + a * r,
+        y = q.y - 45 + b * (r + 12)
+      stroke(x, y, x - a * 17, y, '#ffe45c', 5)
+      stroke(x, y, x, y - b * 17, '#ffe45c', 5)
+    }
+  c.globalAlpha = 1
+}
+// A red arrow on the side an enemy disc is coming from.
+function warning(g, me, t) {
+  const p = g.ps[me]
+  if (!p.alive || g.breakTime) return
+  const d = threat(g, p)
+  if (!d) return
+  at(p.x, p.y, 1, Math.atan2(d.y - p.y, d.x - p.x), () => {
+    c.globalAlpha = 0.7 + 0.3 * Math.sin(t * 30)
+    poly([66, -21, 98, 0, 66, 21, 74, 0], '#ff3157', white, 2.5)
+    c.globalAlpha = 1
+  })
+}
 export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
   const hero = g.ps[focus] || g.ps[me]
   const factor = 1 - Math.exp(-elapsed * 8)
   const approach = clamp((g.t + 1.65) / 1.25, 0, 1)
   const blend = motion ? approach * approach * (3 - 2 * approach) : 1
-  view.zoom = 0.595 + blend * (g.ps[me].alive ? 0.51 : 0.375)
+  view.zoom = 0.47 + blend * (g.ps[me].alive ? 0.55 : 0.4)
   const pan = motion ? factor : 1
-  view.x += (hero.x * 0.71 * blend - view.x) * pan
-  view.y += (hero.y * 0.74 * blend - view.y) * pan
+  view.x += (hero.x * 0.8 * blend - view.x) * pan
+  view.y += (hero.y * 0.82 * blend - view.y) * pan
   view.particles = view.particles.filter((e) => t - e.birth < e.duration)
   for (const e of g.events) {
     if (e.id <= view.seq) continue
@@ -949,12 +1035,15 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     }
     if (e.type === 'dash') view.runners[e.who].after = []
     if (e.who === me || e.by === me) play(e.type, e.by === me)
-    if (motion || ['hit', 'power'].includes(e.type))
+    if (e.type === 'hit')
+      view.feed.push({ by: e.by, who: e.who, birth: t })
+    const word = callout(e, me)
+    if (motion || word || e.type === 'hit')
       view.particles.push({
         ...e,
         birth: t,
-        color: e.type === 'power' ? '#baff24' : col,
-        duration: e.type === 'hit' ? 0.7 : e.type === 'power' ? 0.6 : 0.26,
+        color: e.type === 'power' ? pickupInfo[e.kind].color : col,
+        duration: e.type === 'hit' ? 0.7 : word ? 0.6 : 0.26,
       })
   }
   view.shake = Math.max(0, view.shake - elapsed * 28)
@@ -966,37 +1055,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     c.translate(-view.x, -view.y)
     floor(g.arena, Math.max(0, g.t))
     ring(g, t)
-    if (g.pickup) {
-      const { x, y } = g.pickup
-      oval(x, y + 6, 39, 15, '#baff353e', '#baff35', 2)
-      at(
-        x,
-        y - 21 + 6 * Math.sin(t * 4),
-        1,
-        0.22 + 0.1 * Math.sin(t * 3),
-        () => {
-          aura(0, 0, 68, '#baff33bb')
-          box(
-            -16,
-            -25,
-            32,
-            50,
-            10,
-            lin(-24, 48, '#e1ffa7', '#50c146', '#115064'),
-            '#eeffee',
-            2,
-          )
-          for (const d of [-1, 1])
-            box(-16, d * 22 - 5, 32, 10, 3, goldColor, white, 2)
-          poly(
-            [2, -15, -10, 3, 0, 3, -4, 16, 10, -3, 2, -3, 7, -15],
-            '#edff65',
-            '#417024',
-            1,
-          )
-        },
-      )
-    }
+    for (const k of g.pickups) pickup(k, t)
     for (const i of [0, 1, 2, 3].sort((a, b) => g.ps[a].y - g.ps[b].y)) {
       const p = g.ps[i],
         r = view.runners[i],
@@ -1042,13 +1101,14 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       }
       if (p.power || p.boost)
         aura(p.x, p.y - 30, 76, p.power ? '#baff3487' : col + '88')
+      if (p.mega) aura(p.x, p.y - 30, 76, pickupInfo.mega.color + '87')
       const bounce = r.run * 7 * Math.abs(Math.sin(t * 15))
       if (!p.disc && p.cool <= 0 && i === focus) {
         const right = p.dx >= 0 ? 1 : -1
         disc(
           p.x + right * 39,
           p.y - 36 - bounce,
-          0.211,
+          p.mega ? 0.32 : 0.211,
           p.skin,
           t,
           -0.31 * right,
@@ -1081,6 +1141,15 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
           [col + '00', col + '27', col + '88'],
         )
         oval(p.x, p.y - 53, 55, 74, glow, '#e6ffff', 2.3)
+      }
+      if (p.guard) {
+        const spin = t * 1.8
+        oval(p.x, p.y - 53, 53, 72, pickupInfo.guard.color + '1f')
+        for (let k = 0; k < 3; k++) {
+          c.beginPath()
+          c.ellipse(p.x, p.y - 53, 53, 72, 0, spin + k * 2.09, spin + k * 2.09 + 1.5)
+          fill(null, pickupInfo.guard.color, 4)
+        }
       }
       if (p.emote > 0)
         text(['♥', '★', '!'][p.emoji], p.x + 44, p.y - 78, 37, goldColor)
@@ -1115,16 +1184,18 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       for (let j = 1; j < a.length; j++) {
         const k = j / a.length
         for (const [w, f] of [
-          [26, col + '46'],
-          [11, col],
+          [d.mega ? 44 : 26, col + '46'],
+          [d.mega ? 19 : 11, col],
           [3, white],
         ])
           stroke(a[j - 1].x, a[j - 1].y, a[j].x, a[j].y, f, w * k)
       }
       oval(d.x + 6, d.y + 19, 27, 10, '#0608246e')
       aura(d.x, d.y, 68, col + 'b9')
-      disc(d.x, d.y, 0.386, p.skin, t * 3, Math.sin(t * 9) * 0.28)
+      disc(d.x, d.y, d.mega ? 0.6 : 0.386, p.skin, t * 3, Math.sin(t * 9) * 0.28)
     })
+    lockMarker(g, me, t)
+    warning(g, me, t)
     sparkles(view, t, me)
   })
   // Keep direction cues clear of the lower touch controls and the score bar.
@@ -1167,7 +1238,8 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       c.restore()
     }
     for (const b of cover[g.arena]) oval(b.x * sx, b.y * sy, 4, 4, '#8998c489')
-    if (g.pickup) star(g.pickup.x * sx, g.pickup.y * sy, 7, '#c1ff43')
+    for (const k of g.pickups)
+      star(k.x * sx, k.y * sy, 7, pickupInfo[k.kind].color)
     for (const [i, p] of g.ps.entries()) {
       if (!p.alive) continue
       oval(p.x * sx, p.y * sy, 5.8, 5.8, colors[p.alien], navy, 1.5)
@@ -1182,5 +1254,18 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
           2,
         )
     }
+  })
+  // Knockouts often happen off screen on the larger maps.
+  view.feed = view.feed.filter((e) => t - e.birth < 4)
+  view.feed.forEach((e, i) => {
+    const y = 152 + i * 42
+    c.save()
+    c.globalAlpha = Math.min(1, 4 - (t - e.birth))
+    box(21, y - 18, 134, 36, 16, '#081334df', '#ff5f8c', 2)
+    if (e.by >= 0) alien(g.ps[e.by].alien, 48, y + 2, 0.2, 0, t, true)
+    else text('ZONE', 51, y, 15, '#ff9db4')
+    text('KO', 88, y, 18, '#ffc864')
+    alien(g.ps[e.who].alien, 128, y + 2, 0.2, 0, t, true)
+    c.restore()
   })
 }

@@ -9,8 +9,8 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 - Setiap pemain ada satu nyawa setiap pusingan. Cakera yang mengenai sasaran tanpa perlindungan menyingkirkannya sehingga pusingan seterusnya. Pemain yang tersingkir boleh menonton dan menggunakan Next atau Space untuk menukar kamera.
 - Pemain terakhir yang bertahan mendapat satu mata. KO direkodkan berasingan. Jika semua pemain terakhir tersingkir serentak, tiada mata diberikan.
 - Tiga pusingan dimainkan sepenuhnya. Jika mata tertinggi seri, hanya pemain yang berkongsi kedudukan pertama masuk ke pusingan tambahan. Pusingan tambahan diulang sehingga ada seorang pemenang.
-- Setiap pusingan biasa berlangsung sehingga 42 saat. Pusingan tambahan berlangsung sehingga 30 saat. Dalam 18 saat terakhir, ikut bulatan pada radar dan kekal di dalam zon selamat yang semakin kecil. Keluar dari bulatan menyebabkan penyingkiran.
-- Arena berukuran 1,552 × 930 unit permainan. Penghadang di kedua-dua sisi menghalang serangan terus dari titik mula.
+- Setiap pusingan biasa berlangsung sehingga 50 saat. Pusingan tambahan berlangsung sehingga 36 saat. Dalam 22 saat terakhir, ikut bulatan pada radar dan kekal di dalam zon selamat yang semakin kecil. Keluar dari bulatan menyebabkan penyingkiran.
+- Arena berukuran 1,996 × 1,196 unit permainan. Penghadang di kedua-dua sisi menghalang serangan terus dari titik mula.
 
 ## Cara bermain
 
@@ -22,12 +22,24 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 - **Rakan** — Buka pautan jemputan atau pilih Friends → Join Room. Pilih alien, tekan READY dan sahkan kod bilik.
 - **Telefon** — Gunakan joystick maya, Throw untuk menyasarkan lawan terdekat, dan Dash untuk mengelak. Tekan ikon emote di sebelah kanan.
 - **Desktop** — Gerak dengan WASD atau anak panah. Tekan Space untuk sasaran automatik atau klik arena untuk membidik. Tahan untuk melontar berulang kali. Shift mengaktifkan dash, E memaparkan emote dan Esc membuka menu.
-- Cakera perlu kembali sebelum lontaran seterusnya. Bergerak ke arah cakera untuk menangkapnya lebih awal. Kapsul hijau memberi peningkatan kelajuan dan mengurangkan masa menunggu selama enam saat.
+- Cakera perlu kembali sebelum lontaran seterusnya. Bergerak ke arah cakera untuk menangkapnya lebih awal. Klik terus pada sasaran, kerana lengkungan cakera sudah diambil kira.
+- **Sasaran automatik** — Kurungan kuning menandakan lawan terdekat yang berada dalam jarak dan tidak terlindung. Lontaran automatik menjangka pergerakannya.
+- **Amaran** — Anak panah merah menunjukkan arah cakera lawan yang sedang menuju ke arah anda. Senarai KO dipaparkan di bawah radar.
+- **Dash tepat pada masanya** — Dash menembusi cakera lawan untuk mengelak dan memendekkan masa menunggu dash seterusnya.
+- **Pertembungan** — Dua cakera yang bertembung semasa keluar akan berpatah balik kepada pemiliknya.
+
+Sehingga tiga kapsul boleh berada di arena pada satu masa.
+
+| Kapsul | Kesan |
+| --- | --- |
+| Hijau — Boost | Lebih laju dan masa menunggu lontaran lebih singkat selama enam saat |
+| Biru — Shield | Menahan satu cakera. Tidak melindungi daripada zon |
+| Merah jambu — Mega Disc | Cakera lebih besar dan lebih jauh selama lapan saat |
 
 | Arena | Bahaya |
 | --- | --- |
 | Orbit Station | Laser berputar |
-| Asteroid Belt | Hujan meteor dengan amaran kawasan impak |
+| Asteroid Belt | Hujan meteor berpasangan dengan amaran kawasan impak |
 | Black Hole Rim | Tarikan graviti ke tengah |
 | UFO Hangar | Pancaran tarikan bergerak |
 

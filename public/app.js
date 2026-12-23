@@ -9,6 +9,7 @@ import {
   closeTime,
   safeRadius,
   arenaScale,
+  dashTime,
 } from './game.js'
 import {
   sky,
@@ -25,6 +26,7 @@ import {
   star,
   hangar,
   aimAngle,
+  pickupInfo,
   makeView,
   oval,
 } from './art.js'
@@ -115,6 +117,9 @@ function cue(type, point) {
     dash: [145, 0.19],
     spark: [380, 0.07],
     stun: [104, 0.17],
+    block: [470, 0.2],
+    clash: [540, 0.12],
+    dodge: [980, 0.14],
   }
   if (tones[type]) beep(...tones[type])
 }
@@ -1109,11 +1114,27 @@ function renderBattle(t, elapsed) {
     const p = g.ps[me]
     document
       .querySelector('#dash')
-      .style.setProperty('--ready', (1 - p.dash / 2.6) * 100 + '%')
+      .style.setProperty('--ready', (1 - p.dash / dashTime) * 100 + '%')
     document
       .querySelector('#fire')
       .classList.toggle('busy', !!p.disc || p.cool > 0)
-    if (p.power) text('BOOST  ' + Math.ceil(p.power), 640, 679, 24, lime)
+    const active = [
+      ['boost', p.power],
+      ['mega', p.mega],
+      ['guard', p.guard],
+    ].filter(([, left]) => left > 0)
+    active.forEach(([kind, left], i) => {
+      const { label, color } = pickupInfo[kind]
+      const x = 640 + (i - (active.length - 1) / 2) * 190
+      box(x - 88, 661, 176, 36, 17, '#090e32d9', color, 2)
+      text(
+        kind === 'guard' ? label : label + '  ' + Math.ceil(left),
+        x,
+        680,
+        21,
+        color,
+      )
+    })
     if (socket && t - received > 2)
       text('Waiting for server…', 640, 264, 32, gold)
   }
