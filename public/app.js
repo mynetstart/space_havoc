@@ -3,10 +3,10 @@ import {
   firstRemix,
   discId,
   balanceFor,
-  price,
+  amount,
   equip,
 } from './discs.js'
-import { createDiscShop } from './disc-shop.js'
+import { createDiscShop, shopCard, shopTitle } from './disc-shop.js'
 import { createFriends } from './social.js'
 import {
   names,
@@ -38,6 +38,13 @@ import {
   pickupInfo,
   makeView,
   oval,
+  shade,
+  coin,
+  gem,
+  emote,
+  tag,
+  textWidth,
+  fit,
 } from './art.js'
 
 const ui = document.querySelector('#ui')
@@ -88,6 +95,27 @@ const icons = {
   throw:
     '<ellipse cx="12" cy="12" rx="11" ry="6" transform="rotate(-25 12 12)"/><ellipse cx="12" cy="12" rx="5" ry="2.5" transform="rotate(-25 12 12)"/>',
   dash: '<path d="M4 4l8 8-8 8M13 4l8 8-8 8"/>',
+  back: '<path d="M20 12H5M11 5l-7 7 7 7" stroke-width="3.4"/>',
+  next: '<path d="M8 4l8 8-8 8" stroke-width="3.4"/>',
+  previous: '<path d="M16 4l-8 8 8 8" stroke-width="3.4"/>',
+  close: '<path d="M5 5l14 14M19 5L5 19" stroke-width="3.6"/>',
+  plus: '<path d="M12 4v16M4 12h16" stroke-width="3.6"/>',
+  pause:
+    '<rect x="5" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" stroke="none"/><rect x="14" y="3.5" width="5" height="17" rx="1.6" fill="currentColor" stroke="none"/>',
+  again: '<path d="M20 12a8 8 0 1 1-2.6-5.9M20.5 2.5V8H15" stroke-width="3"/>',
+  shuffle:
+    '<path d="M2 6h4l11 12h4M2 18h4l3-3.4M14 9.2l3-3.2h4M18.5 3l3 3-3 3M18.5 15l3 3-3 3"/>',
+  copy: '<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 4.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 4.5 16"/>',
+  edit: '<path d="M4 20l1-5L16 4l4 4L9 19Z"/>',
+  sound: '<path d="M3 9v6h4l6 5V4L7 9ZM17 8.5q3 3.5 0 7M20 5.5q5 6.5 0 13"/>',
+  effects:
+    '<path d="M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM19 15l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1Z"/>',
+  exit: '<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/>',
+  emote0:
+    '<path d="M12 21C1 13 2 4 8 4q3 0 4 3 1-3 4-3c6 0 7 9-4 17Z" fill="currentColor"/>',
+  emote1:
+    '<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21.1l1.4-7L2 9.3l7-.8Z" fill="currentColor"/>',
+  emote2: '<path d="M12 3v10M12 20v.1" stroke-width="5"/>',
 }
 function icon(b, name) {
   b.insertAdjacentHTML(
@@ -153,8 +181,6 @@ let socket,
   ranking,
   reward = 0
 let last = 0,
-  notice = '',
-  until = 0,
   latest,
   received = 0
 let move = empty(),
@@ -171,14 +197,13 @@ const discShop = createDiscShop({
     show('shop')
   },
 })
-const emoji = ['♥', '★', '!']
+const emoteNames = ['Heart', 'Star', 'Hey!']
 const costs = [[0, 0, 0, 0, 900, -75], discCosts, [0, 250, 300]]
 const fields = ['alien', 'skin', 'emoji']
 const playerName = () => user.name || names[user.alien]
-function toast(s) {
-  notice = s
-  until = performance.now() / 1000 + 2.4
-}
+const toast = (s) => social.message(s)
+// Touch gets a joystick. A mouse and keyboard get key hints instead.
+const touch = window.matchMedia('(any-pointer: coarse)').matches
 function el(tag, label, x, y, w, h, cls = '', size = 30) {
   const b = document.createElement(tag)
   b.className = cls
@@ -201,11 +226,39 @@ function button(label, x, y, w, h, action, cls = '', size = 30) {
   }
   return b
 }
-const back = (fn) => button('←', 23, 21, 104, 73, fn, '', 49)
-function tile(label, x, y, w, h, active, fn) {
-  const b = button('', x, y, w, h, fn, 'tile' + (active ? ' selected' : ''))
+function iconButton(name, label, x, y, w, h, action, cls = '', size = 34) {
+  const b = icon(button('', x, y, w, h, action, 'icon-only ' + cls, size), name)
   b.setAttribute('aria-label', label)
-  if (active) b.innerHTML = '<i>✓</i>'
+  return b
+}
+const back = (fn) => iconButton('back', 'Back', 23, 21, 92, 73, fn, '', 38)
+function toggle(name, label, x, y, w, on, change) {
+  const b = icon(button(label, x, y, w, 68, flip, 'switch', 27), name)
+  b.setAttribute('role', 'switch')
+  b.setAttribute('aria-checked', on)
+  function flip() {
+    on = !on
+    b.setAttribute('aria-checked', on)
+    change(on)
+    save()
+  }
+  return b
+}
+function soundToggle(x, y, w) {
+  return toggle('sound', 'Sound', x, y, w, user.sound, (on) => {
+    user.sound = on
+  })
+}
+function money(cost, size) {
+  const span = document.createElement('span')
+  span.className = cost < 0 ? 'gem' : 'coin'
+  span.style.fontSize = size + 'em'
+  return span
+}
+function tile(label, x, y, w, h, active, fn) {
+  const b = button('', x, y, w, h, fn, 'tile')
+  b.setAttribute('aria-label', label)
+  b.setAttribute('aria-pressed', active)
   return b
 }
 function field(value, placeholder, x, y, w, maxLength) {
@@ -215,16 +268,13 @@ function field(value, placeholder, x, y, w, maxLength) {
   return input
 }
 function counters() {
-  for (const [x, n, icon, col] of [
-    [902, user.coins, '●', gold],
-    [1093, user.gems, '◆', cyan],
+  for (const [x, n, cost] of [
+    [900, user.coins, 1],
+    [1088, user.gems, -1],
   ]) {
-    const b = el('div', '', x, 25, 165, 59, 'chip', 28)
-    const span = document.createElement('span')
-    span.className = icon === '●' ? 'coin' : 'gem'
-    span.style.color = col
-    span.textContent = icon === '●' ? '★' : ''
-    b.append(span, Number(n).toLocaleString('en-US'))
+    const total = Number(n).toLocaleString('en-US')
+    const b = el('div', '', x, 25, 169, 61, 'chip', fit(total, 28, 104))
+    b.append(money(cost, 1), total)
   }
 }
 // The model viewer is local to selection and never sends movement packets.
@@ -281,6 +331,8 @@ function reset() {
 let autoInvite
 const social = createFriends({
   button,
+  icon,
+  iconButton,
   field,
   back,
   beep,
@@ -313,6 +365,10 @@ function sendInvite(to) {
     return social.message('Room unavailable')
   socket.send(JSON.stringify({ type: 'invite', to }))
 }
+const shelf = (i) => [
+  537 + (i % 3) * 238,
+  (tab === 2 ? 224 : 126) + Math.floor(i / 3) * 216,
+]
 function home() {
   autoInvite = null
   const old = socket
@@ -325,7 +381,7 @@ function home() {
   show('home')
 }
 function show(s) {
-  if (page === 'shop') until = 0
+  if (page === 'shop' && s !== 'shop') social.message('')
   if (page !== s) {
     entered = performance.now() / 1000
     if (user.motion && s !== 'battle')
@@ -344,88 +400,56 @@ function show(s) {
   reset()
   if (s === 'home') {
     counters()
-    const tag = button(
+    const pilot = button(
       playerName(),
       26,
       24,
-      237,
-      61,
+      262,
+      62,
       () => show('settings'),
       'profile',
-      playerName().length > 9 ? 20 : 25,
+      fit(playerName(), 29, 146),
     )
-    tag.style.setProperty('--pilot', colors[user.alien])
+    pilot.style.setProperty('--pilot', colors[user.alien])
+    pilot.setAttribute('aria-label', playerName() + ', edit profile')
+    icon(pilot, 'edit')
+    pilot.append(pilot.firstChild)
     icon(
-      button('QUICK PLAY', 401, 480, 478, 95, quickPlay, 'lime quick', 48),
+      button('QUICK PLAY', 420, 478, 440, 104, quickPlay, 'lime quick', 58),
       'play',
     )
-    icon(
-      button('Friends', 150, 609, 232, 78, () => show('mode'), 'nav', 29),
-      'friends',
-    )
-    icon(
-      button(
+    ;[
+      ['Friends', '#66eeff', () => show('mode')],
+      [
         'Aliens',
-        400,
-        609,
-        226,
-        78,
+        '#ff8fe6',
         () => {
           prev = 'home'
           pick = user.alien
           show('aliens')
         },
-        'nav',
-        29,
-      ),
-      'aliens',
-    )
-    icon(
-      button('Shop', 645, 609, 211, 78, () => show('shop'), 'nav', 29),
-      'shop',
-    )
-    icon(
-      button('Settings', 875, 609, 255, 78, () => show('settings'), 'nav', 29),
-      'settings',
-    )
+      ],
+      ['Shop', '#ffd66a', () => show('shop')],
+      ['Settings', '#d3b8ff', () => show('settings')],
+    ].forEach(([label, tint, action], i) => {
+      const b = button(label, 150 + i * 248, 607, 236, 80, action, 'nav', 32)
+      b.style.setProperty('--tint', tint)
+      icon(b, label.toLowerCase())
+    })
   } else if (s === 'settings') {
     back(home)
-    const input = field(user.name, 'Player name', 440, 210, 400, 12)
-    const sound = button(
-      'Sound ' + (user.sound ? 'ON' : 'OFF'),
-      331,
-      315,
-      292,
-      68,
-      () => {
-        user.sound = !user.sound
-        sound.textContent = 'Sound ' + (user.sound ? 'ON' : 'OFF')
-        save()
-      },
-      '',
-      26,
-    )
-    const motion = button(
-      'Effects ' + (user.motion ? 'Full' : 'Low'),
-      649,
-      315,
-      300,
-      68,
-      () => {
-        user.motion = !user.motion
-        motion.textContent = 'Effects ' + (user.motion ? 'Full' : 'Low')
-        document.body.classList.toggle('reduced', !user.motion)
-        save()
-      },
-      '',
-      26,
-    )
+    const input = field(user.name, 'Player name', 440, 196, 400, 12)
+    soundToggle(316, 305, 316)
+    toggle('effects', 'Effects', 648, 305, 316, user.motion, (on) => {
+      user.motion = on
+      document.body.classList.toggle('reduced', !on)
+    })
     const submit = () => {
       user.name = input.value.replace(/[^A-Za-z0-9 _-]/g, '').trim()
       save()
       home()
     }
-    button('Save', 475, 564, 330, 85, submit, 'lime', 38)
+    button('Save', 490, 560, 300, 80, submit, 'lime', 38)
     input.onkeydown = (e) => {
       if (e.key === 'Enter') submit()
     }
@@ -456,11 +480,11 @@ function show(s) {
       )
     }
     button(
-      prev === 'home' ? 'Select' : 'READY',
-      878,
+      prev === 'home' ? 'Select' : 'Ready',
+      889,
       434,
-      340,
-      98,
+      328,
+      92,
       () => {
         user.alien = pick
         save()
@@ -478,16 +502,28 @@ function show(s) {
         show('arena')
       }),
     )
-    button('Random', 259, 563, 299, 93, () => {
-      arena = (arena + 1 + Math.floor(Math.random() * 3)) % 4
-      show('arena')
-    })
+    icon(
+      button(
+        'Random',
+        306,
+        556,
+        260,
+        88,
+        () => {
+          arena = (arena + 1 + Math.floor(Math.random() * 3)) % 4
+          show('arena')
+        },
+        '',
+        34,
+      ),
+      'shuffle',
+    )
     button(
       'Create Room',
-      600,
-      563,
-      408,
-      93,
+      586,
+      556,
+      388,
+      88,
       () => {
         code = crypto.randomUUID().slice(0, 6).toUpperCase()
         connect(true)
@@ -497,8 +533,9 @@ function show(s) {
     )
   } else if (s === 'join') {
     back(() => show('aliens'))
-    const input = field(code, 'Room code', 442, 273, 396, 6)
-    input.style.textTransform = 'uppercase'
+    const input = field(code, 'Room code', 442, 283, 396, 6)
+    input.classList.add('code-input')
+    input.style.fontSize = '3.4cqw'
     const submit = () => {
       code = input.value.toUpperCase().trim()
       if (/^[A-Z0-9]{6}$/.test(code)) connect(false)
@@ -507,76 +544,80 @@ function show(s) {
     input.onkeydown = (e) => {
       if (e.key === 'Enter') submit()
     }
-    button('Join Room', 442, 390, 396, 85, submit, 'lime', 38)
+    button('Join Room', 442, 386, 396, 88, submit, 'lime', 40)
   } else if (s === 'connecting' || s === 'lobby') {
     back(home)
     if (s === 'lobby') {
-      button(
-        'Copy link',
-        900,
-        44,
-        198,
-        57,
-        async () => {
-          try {
-            await navigator.clipboard.writeText(
-              location.origin + '/?room=' + code,
-            )
-            toast('Room link copied')
-          } catch {
-            toast('Share the code  ' + code)
-          }
-        },
-        '',
-        24,
-      )
-      if (!room.players.every(Boolean))
-        icon(
-          button('Invite', 283, 557, 297, 96, () => show('invite'), 'aqua', 34),
-          'friends',
-        )
-      if (me === room.host)
+      icon(
         button(
-          '▶  START',
-          room.players.every(Boolean) ? 443 : 610,
-          557,
-          394,
-          98,
-          startRoom,
-          'lime',
-          46,
+          'Copy link',
+          862,
+          40,
+          196,
+          64,
+          async () => {
+            try {
+              await navigator.clipboard.writeText(
+                location.origin + '/?room=' + code,
+              )
+              toast('Room link copied')
+            } catch {
+              toast('Share the code  ' + code)
+            }
+          },
+          '',
+          27,
+        ),
+        'copy',
+      )
+      room.players.forEach((p, i) => {
+        if (p) return
+        const b = button(
+          'Invite friend',
+          108 + i * 272,
+          200,
+          248,
+          305,
+          () => show('invite'),
+          'slot',
+          26,
         )
+        icon(b, 'plus')
+      })
+      if (me === room.host)
+        icon(button('Start', 460, 546, 360, 96, startRoom, 'lime', 50), 'play')
     }
   } else if (s === 'search') {
-    button('Cancel', 503, 609, 274, 72, home, '', 28)
+    button('Cancel', 510, 606, 260, 74, home, '', 32)
   } else if (s === 'shop') {
     back(home)
     counters()
     ;['Aliens', 'Disc Skins', 'Emotes'].forEach((label, i) => {
       button(
         label,
-        165 + i * 231,
-        23,
-        218,
-        66,
+        150 + i * 238,
+        22,
+        226,
+        70,
         () => {
           tab = i
           item = i === 1 ? user.skin || firstRemix : 0
           show('shop')
         },
         tab === i ? 'aqua' : '',
-        28,
+        30,
       )
     })
     if (tab === 1) discShop.controls(item)
     else
       costs[tab].forEach((_, i) => {
+        const [x, y] = shelf(i)
         tile(
-          (tab === 0 ? names : emoji)[i],
-          537 + (i % 3) * 238,
-          146 + Math.floor(i / 3) * 214,
-          220,
-          196,
+          (tab === 0 ? names : emoteNames)[i],
+          x,
+          y,
+          215,
+          205,
           i === item,
           () => {
             item = i
@@ -590,47 +631,55 @@ function show(s) {
       currency = balanceFor(cost)
     const owned = user.owned.includes(key),
       equipped = user[fieldName] === item
-    button(
-      equipped ? 'Equipped' : owned ? 'Equip' : 'Buy  ' + price(cost),
+    const short = owned ? 0 : Math.abs(cost) - user[currency]
+    const buy = button(
+      equipped ? 'Equipped' : owned ? 'Equip' : short > 0 ? 'Need' : 'Buy',
       65,
-      tab === 1 ? 580 : 564,
+      580,
       396,
-      tab === 1 ? 81 : 92,
+      81,
       () => {
         if (!equip(user, fieldName, key, item, cost)) {
-          return toast('Not enough ' + currency)
+          return toast('Win matches to earn more ' + currency)
         }
         save()
         show('shop')
       },
-      'lime',
-      tab === 1 ? 32 : 38,
+      equipped ? 'aqua' : short > 0 ? 'poor' : 'lime',
+      38,
     )
+    if (!owned) {
+      buy.append(money(cost, 0.95))
+      buy.append(short > 0 ? amount(short) + ' more' : amount(cost))
+    }
   } else if (s === 'battle') {
     social.screen(s)
     if (paused) {
-      button('Resume', 464, 298, 352, 85, pause, 'lime', 38)
-      button('Main Menu', 464, 406, 352, 80, home)
+      icon(button('Resume', 460, 284, 360, 88, pause, 'lime', 40), 'play')
+      soundToggle(460, 388, 360)
+      icon(button('Leave match', 460, 472, 360, 76, home, '', 30), 'exit')
       return
     }
     if (g.breakTime) return
     if (!g.ps[me].alive) {
-      button('Ⅱ', 1164, 22, 89, 68, pause, '', 33)
-      if (g.ps.filter((p) => p.alive).length > 1)
-        button('Next  ›', 818, 604, 182, 76, spectateNext, '', 28).id = 'watch'
+      pauseButton()
+      if (g.ps.filter((p) => p.alive).length > 1) {
+        const b = button('Next', 818, 604, 172, 76, spectateNext, 'aqua', 32)
+        b.id = 'watch'
+        icon(b, 'next')
+        b.append(b.firstChild)
+      }
       return
     }
     controls()
   } else if (s === 'results') {
+    const again = [598, 598, 330, 86]
     if (mode === 'quick')
-      icon(
-        button('Play Again', 278, 608, 349, 84, quickPlay, 'lime', 33),
-        'play',
-      )
+      icon(button('Play Again', ...again, quickPlay, 'lime', 38), 'play')
     else if (me === room.host)
-      button('↻  Rematch', 278, 608, 349, 84, startRoom, 'lime', 35)
-    else el('div', 'Waiting for host', 278, 608, 349, 84, 'chip', 26)
-    button('Main Menu', 653, 608, 349, 84, home)
+      icon(button('Rematch', ...again, startRoom, 'lime', 38), 'again')
+    else el('div', 'Waiting for host', ...again, 'chip', 26)
+    button('Main Menu', 946, 598, 284, 86, home, '', 34)
   }
   if (s !== 'battle') social.screen(s)
 }
@@ -769,8 +818,63 @@ function finish() {
   beep(650, 0.5)
 }
 
+const pauseButton = () =>
+  iconButton('pause', 'Menu', 1167, 20, 88, 70, pause, '', 34)
+function keyHint(b, label) {
+  if (touch) return
+  const key = document.createElement('kbd')
+  key.textContent = label
+  b.append(key)
+}
 function controls() {
-  button('Ⅱ', 1164, 22, 89, 68, pause, '', 33)
+  pauseButton()
+  if (touch) joystick()
+  const fire = button(
+    'Throw',
+    ...(touch ? [1081, 519, 176, 176] : [1112, 542, 138, 138]),
+    () => {},
+    'aqua round',
+    touch ? 36 : 28,
+  )
+  fire.id = 'fire'
+  icon(fire, 'throw')
+  keyHint(fire, 'Space')
+  fire.onpointerdown = (e) => {
+    fire.setPointerCapture(e.pointerId)
+    touchFire = true
+    pressUntil = performance.now() + 155
+  }
+  fire.onlostpointercapture = () => (touchFire = false)
+  const dash = button(
+    'Dash',
+    ...(touch ? [940, 565, 119, 119] : [996, 574, 100, 100]),
+    () => {
+      move.dash = true
+    },
+    'round',
+    touch ? 28 : 24,
+  )
+  dash.id = 'dash'
+  icon(dash, 'dash')
+  keyHint(dash, 'Shift')
+  keyHint(
+    iconButton(
+      'emote' + user.emoji,
+      'Emote',
+      1171,
+      106,
+      80,
+      80,
+      () => {
+        move.emote = true
+      },
+      'round',
+      36,
+    ),
+    'E',
+  )
+}
+function joystick() {
   const stick = el('div', '', 25, 506, 186, 186)
   stick.id = 'stick'
   stick.innerHTML = '<span></span>'
@@ -795,41 +899,6 @@ function controls() {
     move.x = move.y = 0
     stick.firstChild.style.transform = 'none'
   }
-  const fire = button('Throw', 1081, 519, 176, 176, () => {}, 'aqua round', 32)
-  fire.id = 'fire'
-  icon(fire, 'throw')
-  fire.onpointerdown = (e) => {
-    fire.setPointerCapture(e.pointerId)
-    touchFire = true
-    pressUntil = performance.now() + 155
-  }
-  fire.onlostpointercapture = () => (touchFire = false)
-  const dash = button(
-    'Dash',
-    940,
-    565,
-    119,
-    119,
-    () => {
-      move.dash = true
-    },
-    'round',
-    26,
-  )
-  dash.id = 'dash'
-  icon(dash, 'dash')
-  button(
-    emoji[user.emoji],
-    1164,
-    132,
-    80,
-    76,
-    () => {
-      move.emote = true
-    },
-    'round',
-    35,
-  )
 }
 window.addEventListener('keydown', (e) => {
   if (page !== 'battle') return
@@ -864,11 +933,13 @@ function aim(e) {
   targetY = ((e.clientY - r.top) / r.height) * 720
   move.angle = aimAngle(view, g.ps[me], targetX, targetY)
 }
-ui.onpointerdown = (e) => {
+const art = document.querySelector('#art')
+// The canvas is wider than the layout on some screens and is aimable as well.
+ui.onpointerdown = art.onpointerdown = (e) => {
   if (
     page !== 'battle' ||
     paused ||
-    e.target !== ui ||
+    e.target !== e.currentTarget ||
     !g.ps[me].alive ||
     g.breakTime
   )
@@ -929,6 +1000,30 @@ function transmit(force = true) {
   sentAt = now
   lastInput = message
 }
+// Two fighters on each side of the clock, with the round underneath.
+function hud({ label, roundColor, secs, closing, alive, t }) {
+  box(486, 66, 308, 50, 18, '#0b0d33e6', '#5d58c4', 3)
+  box(318, 8, 644, 72, 26, '#0b0d33f2', '#5d58c4', 3)
+  g.ps.forEach((p, i) => {
+    const x = 327 + i * 126 + (i > 1 ? 122 : 0)
+    if (i === me) {
+      box(x, 15, 126, 58, 20, colors[p.alien] + '3d', colors[p.alien], 2.5)
+    }
+    c.save()
+    c.globalAlpha = p.alive ? 1 : 0.35
+    alien(p.alien, x + 41, 46, 0.4, 0, t, true)
+    text(p.score, x + 95, 46, 38, '#fff')
+    c.restore()
+    if (!p.alive) text('×', x + 41, 43, 46, '#ff6595', navyColor, 5)
+  })
+  const hurry = secs <= 10 && user.motion ? 1 + 0.07 * Math.sin(t * 12) : 1
+  box(584, 2, 112, 84, 24, closing ? '#5b1238' : '#241b6b', roundColor, 3)
+  at(640, 47, hurry, 0, () =>
+    text(secs, 0, 0, 52, closing ? '#ffb765' : '#fff'),
+  )
+  text(label, 502, 101, 19, roundColor, null, 0, 'left')
+  text(alive + ' left', 778, 101, 19, lime, null, 0, 'right')
+}
 function renderBattle(t, elapsed) {
   if (!paused && g.ps[me].alive && !g.breakTime) transmit(false)
   let scene = g
@@ -961,34 +1056,13 @@ function renderBattle(t, elapsed) {
     : 'ROUND ' + g.round + ' / ' + regulation
   const roundColor = extra ? gold : cyan
   const closing = secs <= closeTime
-  box(359, 7, 562, 69, 30, '#0b1036f5', roundColor, 3)
-  g.ps.forEach((p, i) => {
-    const x = 410 + i * 134
-    c.save()
-    c.globalAlpha = p.alive ? 1 : 0.4
-    alien(p.alien, x, 44, 0.37, 0, t, true)
-    c.restore()
-    if (!p.alive) text('×', x, 42, 39, '#ff6595', navyColor, 4)
-    text(p.score, x + 64, 41, 37, p.alive && i === me ? lime : '#fff')
-    if (i === me) box(x - 18, 68, 94, 5, 3, lime)
-    if (i < 3) box(x + 99, 24, 2, 33, 1, '#ffffff36')
-  })
-  box(419, 75, 442, 43, 21, '#0c1038ef', roundColor, 2)
-  text(label, 515, 96, 21, roundColor)
-  text(
-    '0:' + String(secs).padStart(2, '0'),
-    648,
-    96,
-    24,
-    closing ? '#ffad5a' : '#fff',
-  )
-  text(alive + ' LEFT', 782, 96, 21, lime)
+  hud({ label, roundColor, secs, closing, alive, t })
   if (!paused && g.breakTime) {
     const champion = g.champion >= 0
     const idx = champion ? g.champion : g.winner
     const decide = g.round >= regulation && !champion
     const tint = champion ? gold : roundColor
-    box(0, 0, 1280, 720, 0, '#090b2b99')
+    shade('#090b2b99')
     box(308, 187, 664, 342, 48, '#111339f5', tint, 4)
     for (let j = 0; j < 8; j++) {
       const d = j % 2 ? 1 : -1
@@ -1068,24 +1142,21 @@ function renderBattle(t, elapsed) {
   } else if (!paused) {
     if (g.t < 0.48) text('GO!', 640, 310, 90, lime)
     if (closing) {
-      const p = g.ps[focus]
+      const p = g.ps[me]
       const danger =
+        meAlive &&
         safeRadius(g) - Math.hypot(p.x - g.center.x, p.y - g.center.y) < 180
-      box(459, 132, 362, 40, 20, '#410b33ef', '#ff557e', 2)
-      text(
-        danger ? 'MOVE INSIDE THE RING' : 'ZONE CLOSING',
-        640,
-        152,
-        22,
-        '#ffdf79',
-      )
+      const warn = danger ? 'Get inside the ring!' : 'Zone closing'
+      const w = textWidth(warn, 26) + 56
+      box(640 - w / 2, 128, w, 44, 22, '#4d0c37f2', '#ff557e', 3)
+      text(warn, 640, 151, 26, danger ? '#fff' : '#ffdf79')
     }
     if (!meAlive) {
       box(280, 604, 514, 76, 29, '#090e32ef', colors[g.ps[focus].alien], 3)
       text(
-        extra ? 'SPECTATING  •  TIEBREAK' : 'KNOCKED OUT  •  SPECTATING',
+        extra ? 'Tiebreak  •  Spectating' : 'Knocked out  •  Spectating',
         537,
-        626,
+        624,
         20,
         cyan,
       )
@@ -1093,10 +1164,10 @@ function renderBattle(t, elapsed) {
     }
   }
   if (paused) {
-    box(0, 0, 1280, 720, 0, '#04062bc9')
-    text('MATCH IN PROGRESS', 640, 198, 59)
-    if (socket)
-      text('The round continues while this menu is open.', 640, 541, 22)
+    shade('#04062bc9')
+    box(416, 138, 448, 442, 40, '#17124af5', '#5d58c4', 3)
+    text('MENU', 640, 196, 50)
+    text('The match keeps going', 640, 246, 22, cyan, null)
   } else if (meAlive && !g.breakTime) {
     const p = g.ps[me]
     document
@@ -1112,13 +1183,13 @@ function renderBattle(t, elapsed) {
     ].filter(([, left]) => left > 0)
     active.forEach(([kind, left], i) => {
       const { label, color } = pickupInfo[kind]
-      const x = 640 + (i - (active.length - 1) / 2) * 190
-      box(x - 88, 661, 176, 36, 17, '#090e32d9', color, 2)
+      const x = 640 + (i - (active.length - 1) / 2) * 196
+      box(x - 92, 654, 184, 42, 20, '#0b0d33e6', color, 3)
       text(
         kind === 'guard' ? label : label + '  ' + Math.ceil(left),
         x,
-        680,
-        21,
+        676,
+        24,
         color,
       )
     })
@@ -1133,19 +1204,19 @@ function draw(time) {
   sky(t, page === 'battle' ? view : null, page === 'home', user.motion)
   const wave = Math.sin(t * 2) * (user.motion ? 7 : 2)
   const card = (x, y, w, h, color, active = false) => {
-    const gloss = c.createLinearGradient(x, y, x + w * 0.4, y + h)
-    gloss.addColorStop(0, active ? color + '85' : '#483d92ed')
-    gloss.addColorStop(0.21, '#201951f7')
-    gloss.addColorStop(1, '#0f1035fa')
-    box(x, y + 7, w, h, 27, '#060822')
-    box(x, y, w, h, 27, gloss, color + 'a0', 2)
-    box(x + 18, y + h - 9, w - 36, 3, 2, color + '32')
+    const face = c.createLinearGradient(0, y, 0, y + h)
+    face.addColorStop(0, active ? '#51419c' : '#372b80')
+    face.addColorStop(0.45, '#1f185a')
+    face.addColorStop(1, '#141042')
+    box(x, y + 7, w, h, 28, '#07061f')
+    box(x, y, w, h, 28, face, active ? lime : '#5d58c4', active ? 4 : 3)
+    box(x + 26, y + 5, w - 52, 3, 1.5, color + (active ? 'aa' : '66'))
   }
   const title = (label) => {
-    text(label, 640, 60, 51, '#7357d8', '#150d41', 11)
-    text(label, 640, 55, 51, '#fff', '#352270', 5)
-    for (const d of [-1, 1])
-      star(640 + d * (label.length * 19 + 44), 55, 11, cyan)
+    text(label, 640, 63, 54, '#6a4fd6', '#150d41', 12)
+    text(label, 640, 57, 54, '#fff', '#2a1a68', 7)
+    const half = textWidth(label, 54) / 2 + 38
+    for (const d of [-1, 1]) star(640 + d * half, 57, 12, cyan)
   }
   if (page === 'home') {
     hangar(t, user.alien, user.skin, user.motion)
@@ -1153,55 +1224,79 @@ function draw(time) {
     alien(user.alien, 57, 59, 0.31, 0, t, true)
   } else if (page === 'settings') {
     title('SETTINGS')
-    card(270, 109, 740, 553, '#937eff')
-    box(316, 414, 648, 113, 22, '#080d31d9', '#6755af', 2)
-    text('Player name', 640, 166, 29, cyan)
-    const touch = navigator.maxTouchPoints > 0
-    text(
-      touch
-        ? 'Drag to move     •     Tap Throw to aim'
-        : 'Move  WASD / arrows     •     Throw  Space / click',
-      640,
-      449,
-      23,
-    )
-    text(
-      touch
-        ? 'Dash to dodge     •     Tap ♥ to emote'
-        : 'Dash  Shift     •     Emote  E     •     Menu  Esc',
-      640,
-      492,
-      25,
-      cyan,
-    )
+    card(270, 109, 740, 556, '#937eff')
+    text('Player name', 640, 164, 26, cyan)
+    box(316, 396, 648, 138, 24, '#0a0c30', '#453f96', 2.5)
+    const keycap = (label, x, y) => {
+      const w = Math.max(48, textWidth(label, 26) + 30)
+      box(x - w / 2, y - 22, w, 50, 12, '#8f8bd0', navyColor, 3)
+      box(x - w / 2, y - 25, w, 44, 12, '#f4f2ff', navyColor, 3)
+      text(label, x, y - 2, 26, navyColor, null)
+    }
+    const guide = touch
+      ? [
+          ['Joystick', 'Move'],
+          ['Throw', 'Auto-aims'],
+          ['Dash', 'Dodge discs'],
+        ]
+      : [
+          ['WASD', 'Move'],
+          ['Space', 'Throw'],
+          ['Shift', 'Dash'],
+          ['E', 'Emote'],
+          ['Esc', 'Menu'],
+        ]
+    guide.forEach(([key, use], i) => {
+      const x = 316 + (648 * (i + 0.5)) / guide.length
+      keycap(key, x, 447)
+      text(use, x, 502, 21, '#d6d2ff', null)
+    })
   } else if (page === 'mode' || page === 'invite') {
     social.draw(t, wave, code)
   } else if (page === 'aliens') {
     title('CHOOSE YOUR ALIEN')
     names.forEach((n, i) => {
       const x = 39 + (i % 2) * 180,
-        y = 135 + Math.floor(i / 2) * 178
-      card(x, y, 163, 159, colors[i], pick === i)
+        y = 135 + Math.floor(i / 2) * 178,
+        cost = costs[0][i]
       const owned = user.owned.includes('a' + i)
-      alien(i, x + 82, y + 90, i === pick ? 0.91 : 0.84, 0, t, true)
-      if (!owned) {
-        box(x + 2, y + 2, 159, 155, 25, '#080a30a8')
-        box(x + 25, y + 92, 113, 39, 17, '#21103df7', gold, 2)
-        text('SHOP', x + 82, y + 111, 21, gold)
+      card(x, y, 163, 159, colors[i], pick === i)
+      c.save()
+      c.globalAlpha = owned ? 1 : 0.45
+      alien(i, x + 82, y + 74, i === pick ? 0.8 : 0.74, 0, t, true)
+      c.restore()
+      if (owned) text(n, x + 82, y + 134, 24, pick === i ? lime : '#fff')
+      else {
+        const label = amount(cost),
+          half = (textWidth(label, 22) + 28) / 2
+        box(x + 82 - half - 14, y + 117, half * 2 + 28, 33, 16, navyColor)
+        ;(cost < 0 ? gem : coin)(x + 82 - half + 11, y + 134)
+        text(label, x + 96, y + 135, 22, cost < 0 ? cyan : gold, null)
       }
+      if (user.alien === i && pick !== i)
+        tag('IN USE', x + 122, y + 6, cyan, navyColor, 15)
     })
-    podium(632, 523, 0.57)
+    podium(632, 523, 0.53)
     if (dragId === null && time > returnAfter) {
       const idle = user.motion ? 0.39 * Math.sin(t * 1.1) : 0
       turn += (idle - turn) * Math.min(1, elapsed * 5)
     }
     const yaw = turn
-    text('‹   Drag to turn   ›', 632, 630, 21, '#c9d6ff')
+    text('Drag to turn', 632, 632, 21, '#c9d6ff')
+    for (const d of [-1, 1]) {
+      c.beginPath()
+      c.moveTo(632 + d * 78, 625)
+      c.lineTo(632 + d * 85, 632)
+      c.lineTo(632 + d * 78, 639)
+      c.lineWidth = 3
+      c.strokeStyle = '#c9d6ff'
+      c.stroke()
+    }
     alien(pick, 632, 358 + wave, 1.57, 0.32, t, false, { yaw, cast: 0.4 })
     disc(768 + yaw * 25, 397 + wave, 0.76, user.skin, t)
     card(865, 162, 376, 387, colors[pick])
-    box(973, 195, 155, 4, 2, colors[pick])
-    text(names[pick].toUpperCase(), 1050, 273, 69, colors[pick], navyColor, 10)
+    text(pick + 1 + ' of 6', 1053, 204, 20, '#b8b2f5', null)
+    text(names[pick].toUpperCase(), 1053, 272, 78, colors[pick], navyColor, 12)
     text(
       [
         'Catch me if you can!',
@@ -1211,35 +1306,35 @@ function draw(time) {
         'Hear me roar!',
         'Moonshot!',
       ][pick],
-      1050,
-      353,
-      26,
+      1053,
+      343,
+      27,
     )
+    text('Every alien plays the same', 1053, 391, 20, '#b8b2f5', null)
   } else if (page === 'arena') {
     title('CHOOSE YOUR ARENA')
     arenas.forEach((a, i) => {
       const x = 60 + i * 295
       const accent = ['#22e4ff', '#ffb020', '#e48aff', '#55ffab'][i]
       card(x, 145, 276, 355, accent, arena === i)
-      text('0' + (i + 1), x + 48, 184, 22, accent)
-      box(x + 76, 182, 124, 3, 1.5, accent + '66')
       at(
         x + 138,
-        302 + (i === arena ? wave * 0.6 : 0),
-        0.197 / arenaScale,
+        284 + (i === arena ? wave * 0.6 : 0),
+        0.203 / arenaScale,
         -0.08,
         () => {
           c.scale(1, 0.995)
           floor(i, 3.55 + Math.sin(t) * 0.24)
         },
       )
-      text(a, x + 138, 433, 27)
-      text(
+      text(a, x + 138, 418, 31)
+      tag(
         ['Laser sweep', 'Meteor strikes', 'Gravity well', 'Tractor beam'][i],
         x + 138,
-        469,
-        20,
+        460,
         accent,
+        navyColor,
+        19,
       )
     })
   } else if (page === 'join') {
@@ -1247,22 +1342,21 @@ function draw(time) {
     card(339, 134, 602, 398, '#9e84ff')
     alien(1, 237, 368 + wave, 1.09, 0.91, t)
     alien(2, 1046, 368 - wave, 1.09, 0.91, t)
-    text('Enter the code from your host', 640, 206, 30)
+    text('Enter the code from your host', 640, 212, 32)
   } else if (page === 'connecting') {
     logo(640, 290, 1.25)
-    text('Connecting…', 640, 500, 37)
+    text('Connecting', 640, 512, 38)
+    for (let i = 0; i < 3; i++) {
+      const hop = user.motion ? Math.max(0, Math.sin(t * 6 - i * 0.8)) : 0
+      oval(612 + i * 28, 566 - hop * 12, 7, 7, [cyan, pink, lime][i])
+    }
   } else if (page === 'search') {
     const left = Math.max(0, queueEnd - time),
       count = room.players.filter(Boolean).length
     title('QUICK PLAY')
-    box(338, 104, 604, 59, 27, '#0d0e32d9', '#5f56c5', 2)
-    text(
-      arenas[room.arena] + '   •   ' + count + ' / 4 players',
-      640,
-      137,
-      30,
-      cyan,
-    )
+    box(400, 104, 480, 54, 27, '#0b0d33e6', '#5d58c4', 3)
+    text(arenas[room.arena], 424, 132, 28, cyan, navyColor, 5, 'left')
+    text(count + ' of 4 players', 856, 132, 24, '#fff', null, 0, 'right')
     room.players.forEach((p, i) => {
       const x = 226 + i * 276,
         col = p ? colors[p.alien] : '#8976ec'
@@ -1272,14 +1366,20 @@ function draw(time) {
         240,
         248,
         29,
-        p ? '#14134cdc' : '#0c1036cd',
-        col,
-        p ? 4 : 2,
+        p ? '#241b6be6' : '#0c1036b8',
+        p ? col : '#4d47a0',
+        p ? 4 : 3,
       )
       if (p) {
         podium(x, 361, 0.222, col)
         alien(p.alien, x, 285 + wave * 0.42, 0.747, 0.43, t + i)
-        text(i === me ? 'YOU' : p.name, x, 399, 23, i === me ? lime : '#fff')
+        text(
+          i === me ? 'You' : p.name,
+          x,
+          403,
+          fit(p.name, 27, 204),
+          i === me ? lime : '#fff',
+        )
       } else {
         for (let j = 0; j < 3; j++) {
           const r = (t * 0.8 + j / 3) % 1
@@ -1287,85 +1387,121 @@ function draw(time) {
           oval(x, 292, 16 + r * 63, 16 + r * 63, null, col, 4)
         }
         c.globalAlpha = 1
-        text('?', x, 291, 50, '#caaaff')
-        text('Searching…', x, 399, 22, '#c9caff')
+        text('?', x, 293, 54, '#caaaff')
+        text('Searching', x, 403, 22, '#b8b2f5', null)
       }
     })
     text(
       count === 4 || left <= 0
         ? 'Starting match…'
-        : 'Match starts in ' + Math.ceil(left / 1000) + 's',
+        : 'Match starts in ' + Math.ceil(left / 1000),
       640,
-      500,
-      32,
+      488,
+      36,
       gold,
     )
-    box(315, 544, 650, 22, 11, '#0c0c35', cyan, 3)
-    box(320, 549, Math.max(12, 640 * (1 - left / queueDuration)), 12, 6, cyan)
+    text('Bots fill any empty spots', 640, 528, 21, '#d6d2ff')
+    box(340, 556, 600, 24, 12, '#0a0c30', '#5d58c4', 3)
+    box(345, 561, Math.max(14, 590 * (1 - left / queueDuration)), 14, 7, lime)
   } else if (page === 'lobby') {
-    text('ROOM  ' + code, 607, 78, 58, lime)
-    text(arenas[arena], 640, 159, 33)
+    text('Room code', 214, 73, 26, '#d6d2ff', navyColor, 5, 'left')
+    ;[...code].forEach((letter, i) => {
+      box(366 + i * 80, 38, 68, 70, 16, '#0a0c30', '#6c62d8', 3)
+      text(letter, 400 + i * 80, 75, 46, lime, null)
+    })
+    text(arenas[arena], 640, 158, 34)
     room.players.forEach((p, i) => {
+      if (!p) return
       const x = 232 + i * 272
       box(
         x - 124,
-        214,
+        200,
         248,
-        291,
-        29,
-        '#141441ee',
-        i === me ? lime : '#815be5',
+        305,
+        30,
+        '#241b6be6',
+        i === me ? lime : colors[p.alien],
         4,
       )
-      if (p) {
-        podium(x, 396, 0.224, colors[p.alien])
-        alien(p.alien, x, 309 + wave * 0.6, 0.793, 0.4, t)
-      } else text('?', x, 330, 49, '#ab9bdb')
-      text(p?.name || 'Open slot', x, 438, 23)
-      text(
-        (i === me ? 'YOU  ' : '') + (i === room.host ? 'HOST' : ''),
-        x,
-        477,
-        18,
-        lime,
+      podium(x, 388, 0.224, colors[p.alien])
+      alien(p.alien, x, 301 + wave * 0.6, 0.793, 0.4, t)
+      text(p.name, x, 437, fit(p.name, 30, 218))
+      const roles = []
+      if (i === me) roles.push(['You', lime])
+      if (i === room.host) roles.push(['Host', gold])
+      const shift = (roles.length - 1) * 32
+      roles.forEach(([label, color], n) =>
+        tag(label, x - shift + n * 66, 475, color, navyColor, 18),
       )
     })
     if (me !== room.host)
-      text(
-        'Waiting for host…',
-        room.players.every(Boolean) ? 640 : 810,
-        604,
-        31,
-        cyan,
-      )
+      text('Waiting for the host to start', 640, 590, 32, cyan)
+    else if (!room.players.every(Boolean))
+      text('Bots fill any empty spots', 640, 672, 21, '#d6d2ff')
   } else if (page === 'shop' && tab === 1) {
     discShop.draw(elapsed)
   } else if (page === 'shop') {
-    const label = tab === 0 ? names : emoji
-    text(label[item], 260, 183, 46, gold)
-    podium(263, 475, 0.51, gold)
-    const render = (i, x, y, s) => {
-      if (tab === 0) alien(i, x, y, s * 0.6, 0.3, t)
-      else text(emoji[i], x, y, 73 * s, pink)
+    const label = (tab === 0 ? names : emoteNames)[item]
+    const tints = tab === 0 ? colors : [pink, gold, cyan]
+    podium(263, 478, 0.495, tints[item])
+    if (tab === 0) alien(item, 263, 350 + wave, 1.16, 0.3, t)
+    else {
+      alien(user.alien, 230, 372 + wave, 0.98, 0.6, t)
+      at(372, 236, 1, 0.05 * Math.sin(t * 3), () => {
+        for (const [color, line] of [
+          ['#fff', navyColor],
+          ['#fff', null],
+        ]) {
+          c.beginPath()
+          c.moveTo(-34, 40)
+          c.lineTo(-56, 84)
+          c.lineTo(2, 50)
+          c.closePath()
+          c.fillStyle = color
+          if (line) {
+            c.strokeStyle = line
+            c.lineWidth = 8
+            c.lineJoin = 'round'
+            c.stroke()
+          }
+          c.fill()
+          box(-64, -56, 128, 112, 38, '#fff', line, 4)
+        }
+        emote(item, 0, 0, 1.25)
+      })
     }
-    render(item, 260, 342 + wave, tab === 0 ? 1.97 : 2.35)
-    costs[tab].forEach((n, i) => {
-      const x = 537 + (i % 3) * 238,
-        y = 146 + Math.floor(i / 3) * 214
-      card(x, y, 220, 196, '#9889ff', i === item)
-      render(i, x + 110, y + 78, 0.98)
-      text(
-        user[fields[tab]] === i
-          ? 'Equipped'
-          : user.owned.includes('ade'[tab] + i)
-            ? 'Owned'
-            : price(n),
-        x + 110,
-        y + 160,
-        24,
-        n < 0 ? cyan : gold,
+    shopTitle(label, 263, 135, 40, tints[item], '#3a1c86')
+    costs[tab].forEach((cost, i) => {
+      const [x, y] = shelf(i)
+      shopCard(
+        {
+          x,
+          y,
+          name: (tab === 0 ? names : emoteNames)[i],
+          tone: tints[i],
+          edge: '#ffffff',
+          active: i === item,
+          cost,
+          owned: user.owned.includes('ae'[tab / 2] + i),
+          equipped: user[fields[tab]] === i,
+        },
+        (cx, cy) =>
+          tab === 0
+            ? alien(i, cx, cy + 9, 0.74, 0, t, true)
+            : emote(i, cx, cy, 1.35),
+        { time: t, seed: i },
       )
     })
+    if (tab === 2)
+      text(
+        touch
+          ? 'Tap the emote button during a match'
+          : 'Press E during a match to show it off',
+        883,
+        478,
+        23,
+        '#d6d2ff',
+      )
   } else if (page === 'battle') {
     renderBattle(t, elapsed)
   } else if (page === 'results') {
@@ -1379,67 +1515,59 @@ function draw(time) {
     text(
       g.champion === me ? 'VICTORY!' : 'MATCH RESULTS',
       640,
-      51,
-      62,
+      58,
+      66,
       gold,
       '#691854',
-      10,
+      12,
     )
-    podium(640, 256, 0.37, gold)
-    text(g.round + ' ROUNDS', 287, 259, 22, cyan)
-    text('ROUND WINS', 974, 259, 22, cyan)
-    for (const s of [-1, 1])
-      for (let i = 0; i < 5; i++)
-        star(
-          640 + s * (166 + i * 59),
-          180 + 45 * Math.sin(i * 2 + t),
-          14 + 5 * Math.sin(i + t * 4),
-          gold,
-        )
-    alien(ranking[0].alien, 640, 177 + wave, 0.775, 1, t)
+    const top = ranking[0]
+    podium(318, 520, 0.6, gold)
+    alien(top.alien, 318, 372 + wave, 1.3, 1, t)
+    tag('CHAMPION', 318, 176, gold, navyColor, 21)
+    text(top.name, 318, 626, fit(top.name, 44, 420), colors[top.alien])
+    card(598, 118, 632, 454, gold)
+    text('Player', 746, 156, 20, '#b8b2f5', null, 0, 'left')
+    text('KOs', 1050, 156, 20, '#b8b2f5', null)
+    text('Wins', 1150, 156, 20, '#b8b2f5', null)
     ranking.forEach((p, i) => {
       const slide = user.motion
         ? 1 - Math.min(1, Math.max(0, (t - entered - i * 0.065) * 4))
         : 0
-      const y = 325 + i * 54
+      const y = 213 + i * 78,
+        mine = p === g.ps[me]
       c.save()
-      c.translate(-280 * slide * slide, 0)
+      c.translate(280 * slide * slide, 0)
       c.globalAlpha = 1 - slide
       box(
-        316,
-        y - 24,
-        648,
-        48,
+        618,
+        y - 34,
+        592,
+        68,
         22,
-        i ? '#0b0f39ef' : '#703b0c',
-        i ? '#8154df' : gold,
-        2,
+        i ? '#0d0f3a' : '#8a4a0b',
+        mine ? lime : i ? '#453f96' : gold,
+        mine ? 3.5 : 2.5,
       )
-      text(
+      const place =
         i && p.score === ranking[i - 1].score
           ? ranking.findIndex((q) => q.score === p.score) + 1
-          : i + 1,
-        367,
-        y,
-        29,
-      )
-      alien(p.alien, 440, y + 4, 0.33, 0, t, true)
-      text(
-        p.name + (p === g.ps[me] ? '  (you)' : ''),
-        612,
-        y,
-        p.name.length > 9 ? 19 : 23,
-        p === g.ps[me] ? lime : '#fff',
-      )
-      text(p.kos + ' KO', 810, y, 19, '#ffc864')
-      text(p.score, 911, y, 28)
+          : i + 1
+      text(place, 643, y + 1, 32, i ? '#b8b2f5' : gold)
+      alien(p.alien, 700, y + 5, 0.4, 0, t, true)
+      const size = fit(p.name, 28, mine ? 206 : 264)
+      text(p.name, 746, y + 1, size, '#fff', navyColor, 5, 'left')
+      if (mine)
+        tag('You', 746 + textWidth(p.name, size) + 34, y, lime, navyColor, 17)
+      text(p.kos, 1050, y + 1, 28, '#ffc864')
+      text(p.score, 1150, y + 1, 36)
       c.restore()
     })
-    text('●  Coins earned   +' + reward, 640, 556, 32, gold)
-  }
-  if (until > t) {
-    box(344, 114, 592, 56, 25, '#151044fa', cyan, 2)
-    text(notice, 640, 142, 24)
+    const earned = '+' + reward
+    const wide = textWidth('Coins earned', 24) + textWidth(earned, 34) + 52
+    text('Coins earned', 914 - wide / 2, 531, 24, '#fff', null, 0, 'left')
+    coin(914 + wide / 2 - textWidth(earned, 34) - 24, 531, 1.35)
+    text(earned, 914 + wide / 2, 532, 34, gold, navyColor, 5, 'right')
   }
   requestAnimationFrame(draw)
 }
@@ -1453,4 +1581,9 @@ if (invite && /^[A-Z0-9]{6}$/.test(invite)) {
   history.replaceState({}, '', '/')
 } else home()
 social.start()
+// Labels are sized to fit, so measure them again once the font is here.
+document.fonts.load('40px "Lilita One"').then(
+  () => page === 'home' && show('home'),
+  () => {},
+)
 requestAnimationFrame(draw)

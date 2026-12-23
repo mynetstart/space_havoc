@@ -17,11 +17,11 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 - **Quick Play** — Terus cari pemain awam menggunakan alien yang dipilih. Tukar watak melalui Aliens sebelum bermain. Pelayan memilih arena secara rawak. Apabila empat orang masuk, perlawanan terus bermula. Jika selepas enam saat masih ada tempat kosong, bot mengisinya. Tekan Cancel untuk keluar semasa menunggu. Play Again mencari kumpulan baharu.
 - **Kamera dan radar** — Kamera ikut watak anda selepas kiraan mula. Lingkaran putih pada radar menandakan kedudukan anda. Berlindung di belakang penghadang untuk memintas lontaran lawan. Cakera yang berpatah balik boleh menembusi penghadang.
 - **Pratonton watak** — Dalam menu Aliens, seret watak ke kiri atau kanan untuk melihatnya dari sudut lain. Dengan papan kekunci, fokus pada watak dan tekan anak panah kiri atau kanan.
-- **Animasi** — Pilih Settings → Effects Low untuk mengurangkan zarah, gegaran dan gerakan kamera.
-- **Hos** — Pilih Friends → Create Room, pilih alien dan arena, kemudian tekan Create Room. Kongsi kod enam aksara atau gunakan Copy link. Tunggu rakan masuk sebelum menekan START.
-- **Rakan** — Buka pautan jemputan atau pilih Friends → Join Room. Pilih alien, tekan READY dan sahkan kod bilik.
+- **Animasi** — Matikan suis Effects dalam Settings untuk mengurangkan zarah, gegaran dan gerakan kamera.
+- **Hos** — Pilih Friends → Create Room, pilih alien dan arena, kemudian tekan Create Room. Kongsi kod enam aksara atau gunakan Copy link. Tunggu rakan masuk sebelum menekan Start.
+- **Rakan** — Buka pautan jemputan atau pilih Friends → Join Room. Pilih alien, tekan Ready dan sahkan kod bilik.
 - **Telefon** — Gunakan joystick maya, Throw untuk menyasarkan lawan terdekat, dan Dash untuk mengelak. Tekan ikon emote di sebelah kanan.
-- **Desktop** — Gerak dengan WASD atau anak panah. Tekan Space untuk sasaran automatik atau klik arena untuk membidik. Tahan untuk melontar berulang kali. Shift mengaktifkan dash, E memaparkan emote dan Esc membuka menu.
+- **Desktop** — Gerak dengan WASD atau anak panah. Tekan Space untuk sasaran automatik atau klik arena untuk membidik. Tahan untuk melontar berulang kali. Shift mengaktifkan dash, E memaparkan emote dan Esc membuka menu. Kekunci ditunjukkan pada butang. Joystick hanya muncul pada peranti sentuh.
 - Cakera perlu kembali sebelum lontaran seterusnya. Bergerak ke arah cakera untuk menangkapnya lebih awal. Klik terus pada sasaran, kerana lengkungan cakera sudah diambil kira.
 - **Sasaran automatik** — Kurungan kuning menandakan lawan terdekat yang berada dalam jarak dan tidak terlindung. Lontaran automatik menjangka pergerakannya.
 - **Amaran** — Anak panah merah menunjukkan arah cakera lawan yang sedang menuju ke arah anda. Senarai KO dipaparkan di bawah radar.
@@ -60,10 +60,10 @@ Remix ialah kosmetik berasingan. Semua pemain mendapat kelajuan, jarak dan saiz 
 
 ## Tambah dan jemput rakan
 
-1. Buka **Friends** dan tekan kod lapan aksara di bawah **My Friend Code** untuk menyalinnya. Kongsi dengan rakan anda.
-2. Masukkan kod rakan dalam ruangan **Friend code**, kemudian tekan **+ Add Friend**. Rakan boleh buka **Requests** dan pilih **Accept** atau **Decline**. Permintaan kekal sehingga dijawab atau dibatalkan. Hanya rakan yang diterima boleh melihat status masing-masing.
-3. Tekan **Invite** di sebelah rakan yang berstatus **Online**. Bilik peribadi dibuka terus menggunakan arena semasa. Untuk memilih arena lain, gunakan **Create Room** dahulu dan tekan **Invite** dalam lobi. Rakan yang berstatus **In lobby**, **Playing** atau **Offline** tidak akan menerima jemputan.
-4. Rakan yang menerima jemputan ada 45 saat untuk menekan **Join** atau **Decline** dalam permainan. Tempat tidak ditempah. Hos boleh tekan **START** apabila semua sudah masuk. Kod bilik enam aksara dan pautan jemputan juga masih berfungsi.
+1. Buka **Friends** dan tekan kod lapan aksara di bawah **Your friend code** untuk menyalinnya. Kongsi dengan rakan anda.
+2. Masukkan kod rakan dalam ruangan **Friend code**, kemudian tekan **Add friend**. Rakan boleh buka **Requests** dan pilih **Accept** atau **Decline**. Permintaan kekal sehingga dijawab atau dibatalkan. Hanya rakan yang diterima boleh melihat status masing-masing.
+3. Tekan **Invite** di sebelah rakan yang berstatus **Online**. Bilik peribadi dibuka terus menggunakan arena semasa. Untuk memilih arena lain, gunakan **Create Room** dahulu dan tekan **Invite friend** pada tempat kosong dalam lobi. Rakan yang berstatus **In lobby**, **Playing** atau **Offline** tidak akan menerima jemputan.
+4. Rakan yang menerima jemputan ada 45 saat untuk menekan **Join** atau **Decline** dalam permainan. Tempat tidak ditempah. Hos boleh tekan **Start** apabila semua sudah masuk. Kod bilik enam aksara dan pautan jemputan juga masih berfungsi.
 5. Tekan **×** di sebelah nama dan sahkan **Remove** untuk membuang rakan. Satu profil boleh mempunyai 60 rakan dengan maksimum 20 permintaan masuk dan 20 keluar yang belum dijawab.
 
 Profil rakan terikat pada kuki pelayar selama setahun. Memadam kuki, menggunakan pelayar berbeza atau menutup sesi peribadi boleh menyebabkan anda kehilangan akses kepada senarai lama. Kod rakan hanya untuk menambah rakan. Ia tidak boleh digunakan untuk log masuk. Untuk menguji dua pemain pada satu peranti, gunakan dua profil pelayar berasingan.
@@ -79,7 +79,14 @@ Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimp
 - Perlawanan sentiasa dalam talian dan diteruskan ketika menu jeda dibuka.
 - Bilik disimpan dalam memori. Bilik kosong dibersihkan dan lobi tanpa perlawanan ditutup selepas tiga minit. Deployment atau restart boleh menamatkan sesi aktif.
 - Nama, tetapan bunyi dan animasi, syiling, permata dan barangan kosmetik disimpan di `localStorage` pelayar. Tiada akaun, transaksi wang sebenar atau penyegerakan inventori antara peranti. Kod bilik membolehkan sesiapa yang memilikinya menyertai lobi.
-- Paparan 2.5D menggunakan Canvas 2D. Modul `public/rig.js` mengunjurkan sendi watak ke ruang skrin dan menjana tekstur pencahayaan pada sfera. Modul `public/space.js` menjana nebula, planet dan lapisan paralaks. Lantai, potret dan logo dijana sekali dan digunakan semula. Nisbah resolusi grafik dihadkan kepada 1.5 kali skala asal 1280 × 720. Tiada model luaran, CDN, WebGL atau imej piksel diperlukan.
+- Paparan 2.5D menggunakan Canvas 2D. Modul `public/rig.js` mengunjurkan sendi watak ke ruang skrin dan menjana tekstur pencahayaan pada sfera. Modul `public/space.js` menjana nebula, planet dan lapisan paralaks. Lantai, potret dan logo dijana sekali dan digunakan semula. Nisbah resolusi grafik dihadkan kepada 1.5 kali skala asal. Tiada model luaran, CDN, WebGL atau imej piksel diperlukan.
+
+## Antara muka dan fon
+
+- Susun atur berada dalam kawasan selamat 1280 × 720 di tengah skrin. Kanvas bersambung melepasi kawasan itu sehingga ke tepi paparan, jadi skrin lebih lebar atau lebih tinggi nampak lebih banyak latar dan arena. Gunakan `bleed` dan `shade()` dalam `public/art.js` untuk lukisan yang perlu menutup seluruh skrin.
+- Tajuk, butang dan nombor menggunakan Lilita One. Teks kecil menggunakan Fredoka. Kedua-dua fon disimpan dalam `public/fonts` di bawah lesen SIL Open Font License 1.1 dan salinan lesen disertakan.
+- Warna butang ditetapkan melalui empat pemboleh ubah CSS dalam `public/style.css`. Ikon butang ialah SVG dalam `public/app.js`. Syiling, permata dan emote dilukis dalam `public/art.js`.
+- `shopCard()` dalam `public/disc-shop.js` melukis kad untuk ketiga-tiga tab Shop.
 
 ## Pembangunan dan ujian
 

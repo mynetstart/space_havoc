@@ -1,5 +1,5 @@
 import { firstRemix, remixes, isRemix } from './discs.js'
-import { drawRemix, remixTrail } from './forge.js'
+import { drawRemix, remixTrail, flare } from './forge.js'
 import { actor } from './rig.js'
 import { universe } from './space.js'
 import {
@@ -20,19 +20,35 @@ import {
 } from './game.js'
 const canvas = document.querySelector('#art')
 export let c = canvas.getContext('2d', { alpha: false })
+// Layout stays inside a 1280 × 720 safe area. On wider or taller screens the
+// canvas continues past it, so the scene reaches the edges of the display.
+export const bleed = { x: 0, y: 0 }
 function resizeCanvas() {
-  const ratio = clamp(
-    (canvas.clientWidth * (window.devicePixelRatio || 1)) / 1280,
-    1,
-    1.5,
-  )
-  const w = Math.round(1280 * ratio),
-    h = Math.round(720 * ratio)
+  const stage = canvas.parentElement
+  const unit = stage.clientWidth / 1280
+  bleed.x = clamp((window.innerWidth / unit - 1280) / 2, 0, 400)
+  bleed.y = clamp((window.innerHeight / unit - 720) / 2, 0, 260)
+  const width = 1280 + bleed.x * 2,
+    height = 720 + bleed.y * 2
+  Object.assign(canvas.style, {
+    left: -bleed.x / 12.8 + '%',
+    top: -bleed.y / 7.2 + '%',
+    width: width / 12.8 + '%',
+    height: height / 7.2 + '%',
+  })
+  const ratio = clamp(unit * (window.devicePixelRatio || 1), 1, 1.5)
+  const w = Math.round(width * ratio),
+    h = Math.round(height * ratio)
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w
     canvas.height = h
   }
-  c.setTransform(w / 1280, 0, 0, h / 720, 0, 0)
+  c.setTransform(ratio, 0, 0, ratio, bleed.x * ratio, bleed.y * ratio)
+}
+// Dim everything, including the area outside the layout.
+export function shade(color) {
+  c.fillStyle = color
+  c.fillRect(-bleed.x, -bleed.y, 1280 + bleed.x * 2, 720 + bleed.y * 2)
 }
 resizeCanvas()
 window.addEventListener('resize', resizeCanvas)
@@ -86,12 +102,32 @@ export function at(x, y, s, a, draw) {
   draw()
   c.restore()
 }
-export function text(str, x, y, size, col = white, outline = navy, width = 5) {
+// Headlines and numbers use the display face, small labels the rounder one.
+const setFont = (size) => {
   c.font =
-    '1000 ' +
-    size +
-    'px "Arial Rounded MT Bold","Arial Black",system-ui,sans-serif'
-  c.textAlign = 'center'
+    size < 24
+      ? '600 ' + size * 1.06 + 'px Fredoka,system-ui,sans-serif'
+      : size * 1.1 + 'px "Lilita One",Fredoka,system-ui,sans-serif'
+}
+export function textWidth(str, size) {
+  setFont(size)
+  return c.measureText(str).width
+}
+// The largest size, up to the one given, at which the text fits the width.
+export const fit = (str, size, max) =>
+  Math.min(size, (size * max) / textWidth(str, size))
+export function text(
+  str,
+  x,
+  y,
+  size,
+  col = white,
+  outline = navy,
+  width = clamp(size * 0.2, 3, 7),
+  align = 'center',
+) {
+  setFont(size)
+  c.textAlign = align
   c.textBaseline = 'middle'
   c.lineJoin = 'round'
   if (outline) {
@@ -119,7 +155,100 @@ export function star(x, y, r, color) {
 }
 
 export function sky(t, view, home, motion) {
+  // The painted sky has a small margin. Zoom in when the screen needs more.
+  const k = Math.max(1, (640 + bleed.x) / 674, (360 + bleed.y) / 402)
+  c.save()
+  c.translate(640, 360)
+  c.scale(k, k)
+  c.translate(-640, -360)
   universe(c, t, view, home, motion)
+  c.restore()
+}
+export function coin(x, y, s = 1) {
+  at(x, y, s, 0, () => {
+    oval(0, 0, 11, 11, '#cc6717', '#582549', 2)
+    oval(
+      0,
+      -1,
+      10.5,
+      10.5,
+      lin(-11, 21, '#fffeb0', '#ffce22', '#ffab16'),
+      '#ffef9c',
+      1.5,
+    )
+    oval(0, -1, 7.2, 7.2, '#ffa12f', '#dc7214', 1)
+    flare(c, 0, -1, 6.8, '#fff49b', 5, -Math.PI / 2, 0.53)
+    flare(c, -7, -8, 3, '#fff')
+  })
+}
+export function gem(x, y, s = 1) {
+  at(x, y, s, 0, () => {
+    poly([-12, -3, -6, -9, 6, -9, 12, -3, 0, 10], '#42ffff', '#91faff', 1.5)
+    poly([-12, -3, -6, -9, -5, -3], '#edffff')
+    poly([-12, -3, -5, -3, 0, 10], '#12a6ff')
+    poly([-5, -3, 5, -3, 0, 10], '#31eaff')
+    poly([-6, -9, 6, -9, 5, -3, -5, -3], '#96ffff')
+    poly([6, -9, 12, -3, 5, -3], '#1edefb')
+    poly([5, -3, 12, -3, 0, 10], '#0586fb')
+    flare(c, -5, -5, 4, 'white')
+  })
+}
+// The three emotes, about 60 units tall at scale 1.
+export function emote(id, x, y, s = 1) {
+  at(x, y, s, 0, () => {
+    const shape = new Path2D()
+    let cols
+    if (id === 0) {
+      shape.moveTo(0, 28)
+      shape.bezierCurveTo(-46, -2, -34, -32, -15, -30)
+      shape.bezierCurveTo(-6, -29, -2, -23, 0, -17)
+      shape.bezierCurveTo(2, -23, 6, -29, 15, -30)
+      shape.bezierCurveTo(34, -32, 46, -2, 0, 28)
+      cols = ['#ff9be4', '#ff48b0', '#e0147f']
+    } else if (id === 1) {
+      for (let i = 0; i < 10; i++) {
+        const a = (i * Math.PI) / 5 - Math.PI / 2,
+          k = i % 2 ? 16 : 31
+        shape.lineTo(Math.cos(a) * k, Math.sin(a) * k + 2)
+      }
+      shape.closePath()
+      cols = ['#fffbb0', '#ffd43a', '#ff9d1c']
+    } else {
+      shape.roundRect(-9, -31, 18, 38, [9, 9, 6, 6])
+      shape.moveTo(9, 20)
+      shape.arc(0, 20, 9, 0, tau)
+      cols = ['#c9ffff', '#3fe3ff', '#0b9cf0']
+    }
+    c.lineJoin = 'round'
+    c.strokeStyle = navy
+    c.lineWidth = 11
+    c.stroke(shape)
+    c.fillStyle = lin(-31, 60, ...cols)
+    c.strokeStyle = cols[1]
+    c.lineWidth = 3
+    c.fill(shape)
+    c.stroke(shape)
+    if (id === 0) oval(-15, -17, 6, 4.5, '#ffffffc9')
+    else if (id === 1) oval(-4, -13, 3.2, 5.5, '#ffffffc9')
+    else oval(-3, -21, 2.4, 6, '#ffffffc9')
+  })
+}
+export function tick(x, y, s = 1) {
+  at(x, y, s, 0, () => {
+    oval(0, 0, 15, 15, '#b5ff28', '#223232', 2)
+    c.beginPath()
+    c.moveTo(-7, 0)
+    c.lineTo(-1.5, 5.5)
+    c.lineTo(7, -6)
+    fill(null, '#191534', 4.2)
+  })
+}
+// A small rounded tag. Returns its width so callers can place neighbours.
+export function tag(label, x, y, color, ink = navy, size = 17) {
+  const w = textWidth(label, size) + 22
+  box(x - w / 2, y - 14, w, 28, 14, color)
+  text(label, x, y + 1, size, ink, null)
+  return w
 }
 // Portraits have fixed poses. Rasterize them at a higher resolution
 // than the largest tile, then reuse them for the HUD, results and radar.
@@ -135,6 +264,15 @@ export function alien(
   action = {},
 ) {
   if (!face) return actor(c, id, x, y, scale, pose, t, false, action)
+  c.drawImage(
+    headshot(id),
+    x - 96 * scale,
+    y - 98 * scale,
+    192 * scale,
+    160 * scale,
+  )
+}
+function headshot(id) {
   if (!portraits[id]) {
     const portrait = document.createElement('canvas')
     portrait.width = 288
@@ -142,13 +280,15 @@ export function alien(
     actor(portrait.getContext('2d'), id, 144, 147, 1.5, 0, 0, true, {})
     portraits[id] = portrait
   }
-  c.drawImage(
-    portraits[id],
-    x - 96 * scale,
-    y - 98 * scale,
-    192 * scale,
-    160 * scale,
-  )
+  return portraits[id]
+}
+// A standalone copy for markup outside the canvas.
+export function portrait(id) {
+  const copy = document.createElement('canvas')
+  copy.width = 288
+  copy.height = 240
+  copy.getContext('2d').drawImage(headshot(id), 0, 0)
+  return copy
 }
 export const skinColors = [
   '#24ebff',
@@ -294,6 +434,13 @@ export function podium(x, y, s, color = '#39edff') {
   })
 }
 let emblem
+// Canvas text does not wait for web fonts, and the logo is only drawn once.
+Promise.all(
+  ['40px "Lilita One"', '600 20px Fredoka'].map((f) => document.fonts.load(f)),
+).then(
+  () => (emblem = null),
+  () => {},
+)
 export function logo(x, y, s) {
   if (!emblem) {
     emblem = document.createElement('canvas')
@@ -314,11 +461,11 @@ function buildLogo(x, y, s) {
       oval(0, 0, 265, 54, null, '#c7ffff', 3)
     })
     for (const [str, cy, size, cols, side] of [
-      ['SPACE', -41, 99, ['#fff', '#a1fcff', '#1cebff', '#0394ff'], '#124caa'],
+      ['SPACE', -41, 104, ['#fff', '#a1fcff', '#1cebff', '#0394ff'], '#124caa'],
       [
         'HAVOC',
         39,
-        115,
+        122,
         ['#fff4f9', '#ffa6f6', '#ff36cc', '#ee108c'],
         '#7c077b',
       ],
@@ -852,7 +999,7 @@ export function hangar(t, id, skin, motion) {
       )
     }
   c.globalAlpha = 1
-  logo(640, 91, 0.79)
+  logo(640, 96, 0.83)
 }
 export function makeView() {
   return {
@@ -1159,8 +1306,15 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
           fill(null, pickupInfo.guard.color, 4)
         }
       }
-      if (p.emote > 0)
-        text(['♥', '★', '!'][p.emoji], p.x + 44, p.y - 78, 37, goldColor)
+      if (p.emote > 0) {
+        const pop = Math.min(1, (2 - p.emote) * 7 + 0.2, p.emote * 6)
+        at(p.x + 52, p.y - 118, pop, 0.06 * Math.sin(t * 9), () => {
+          poly([-26, 14, -34, 42, -4, 24], white, navy, 4)
+          box(-34, -32, 68, 60, 22, white, navy, 4)
+          poly([-24, 14, -31, 37, -4, 21], white)
+          emote(p.emoji, 0, -2, 0.66)
+        })
+      }
       if (p.stun)
         for (let k = 0; k < 3; k++)
           star(
@@ -1220,14 +1374,34 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
   // Keep direction cues clear of the lower touch controls and the score bar.
   for (const [i, p] of g.ps.entries()) {
     if (i === focus || !p.alive) continue
-    const px = (p.x - view.x) * view.zoom + view.sx
-    const py = (p.y - view.y) * view.zoom * tilt + view.sy - 48
-    const top =
-      px < 220 ? 151 : px > 1140 ? 231 : px > 360 && px < 930 ? 131 : 29
-    const bottom = px < 235 || px > 935 ? 482 : 689
-    if (px > 23 && px < 1257 && py > top - 16 && py < bottom + 16) continue
-    const x = clamp(px, 35, 1245),
-      y = clamp(py, top, bottom)
+    const px = (p.x - view.x) * view.zoom + view.sx,
+      py = (p.y - view.y) * view.zoom * tilt + view.sy - 48
+    // Arrows sit at the edge of the screen but keep clear of the HUD.
+    const x = clamp(px, 35 - bleed.x, 1245 + bleed.x)
+    const beside = x < 0 || x > 1280
+    const free = 29 - bleed.y
+    const top = beside
+      ? free
+      : x < 220
+        ? 151
+        : x > 1140
+          ? 231
+          : x > 310 && x < 970
+            ? 131
+            : free
+    const bottom = !beside && (x < 235 || x > 935) ? 482 : 689 + bleed.y
+    const covered =
+      (top !== free && py > -20 && py < top - 16) ||
+      (bottom === 482 && py > 498 && py < 740)
+    if (
+      px > 23 - bleed.x &&
+      px < 1257 + bleed.x &&
+      py > free - 16 &&
+      py < 705 + bleed.y &&
+      !covered
+    )
+      continue
+    const y = clamp(py, top, bottom)
     at(x, y, 0.92, Math.atan2(py - y, px - x), () => {
       oval(0, 0, 17, 17, '#0a1039de', colors[p.alien], 2)
       poly([23, 0, 10, -8, 10, 8], colors[p.alien], navy, 1)
@@ -1235,7 +1409,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     alien(p.alien, x, y + 2, 0.164, 0, t, true)
   }
   // Fixed north-up radar. Pulsing white ring identifies the local player.
-  box(21, 18, 176, 109, 20, '#081334df', '#85b9ff', 2)
+  box(21, 18, 176, 109, 20, '#0b0d33e6', '#5d58c4', 3)
   at(109, 72, 1, 0, () => {
     const sx = 74 / bounds.x,
       sy = 42 / bounds.y
@@ -1282,8 +1456,8 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     c.globalAlpha = Math.min(1, 4 - (t - e.birth))
     box(21, y - 18, 134, 36, 16, '#081334df', '#ff5f8c', 2)
     if (e.by >= 0) alien(g.ps[e.by].alien, 48, y + 2, 0.2, 0, t, true)
-    else text('ZONE', 51, y, 15, '#ff9db4')
-    text('KO', 88, y, 18, '#ffc864')
+    else text('ZONE', 50, y, 16, '#ff9db4')
+    text('KO', 89, y, 20, '#ffc864')
     alien(g.ps[e.who].alien, 128, y + 2, 0.2, 0, t, true)
     c.restore()
   })

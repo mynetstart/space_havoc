@@ -1,4 +1,17 @@
-import { c, podium, disc, at, text, box, oval, skinColors } from './art.js'
+import {
+  c,
+  podium,
+  disc,
+  at,
+  text,
+  box,
+  oval,
+  coin,
+  gem,
+  tick,
+  textWidth,
+  skinColors,
+} from './art.js'
 import {
   remixes as SKINS,
   discCosts,
@@ -21,6 +34,130 @@ const plasma = {
 }
 const model = (i) => (i === 0 ? plasma : SKINS[(i - 1) % count])
 const grid = (i) => [537 + (i % 3) * 238, 126 + Math.floor(i / 3) * 216]
+
+function linear(y, h, ...colors) {
+  const g = c.createLinearGradient(0, y, 0, y + h)
+  colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color))
+  return g
+}
+function poly(pts, fill, line, w = 1, closed = true) {
+  c.beginPath()
+  for (const [x, y] of pts) c.lineTo(x, y)
+  if (closed) c.closePath()
+  if (fill) {
+    c.fillStyle = fill
+    c.fill()
+  }
+  if (line) {
+    c.strokeStyle = line
+    c.lineWidth = w
+    c.stroke()
+  }
+}
+const path = (pts, color, w) => poly(pts, null, color, w, false)
+export function shopTitle(str, x, y, size, fill, edge) {
+  c.save()
+  c.translate(x, y)
+  c.transform(1, 0, -0.085, 1, 0, 0)
+  text(str, 0, 5, size, edge, '#090925', 11)
+  text(str, 0, 4, size, edge, edge, 6)
+  text(str, 0, 0, size, linear(-size * 0.45, size, '#ffffff', fill, fill), null)
+  c.restore()
+}
+// One card for every item in the shop: art, name, then price or ownership.
+export function shopCard(
+  { x: xx, y: yy, name, tone, edge, active, hover, cost, owned, equipped },
+  render,
+  { time = 0, seed = 0, fresh = false } = {},
+) {
+  const i = seed,
+    w = 215,
+    h = 205,
+    r = 24
+  c.save()
+  c.translate(xx, yy)
+  const width = active ? 4 : 2
+  if (active) {
+    c.shadowColor = '#a6ff24'
+    c.shadowBlur = 16
+  }
+  box(0, 6, w, h, r, '#120a37', '#0a0625', 3)
+  box(
+    0,
+    0,
+    w,
+    h,
+    r,
+    linear(0, h, '#7051b0', '#362174', '#261257'),
+    active ? '#baff30' : hover ? '#7cf9ff' : '#9175da',
+    width,
+  )
+  c.shadowBlur = 0
+  box(
+    4,
+    4,
+    w - 8,
+    h - 8,
+    r - 4,
+    linear(4, h - 8, active ? '#50407e' : '#453585', '#19133e', '#120e35'),
+    '#fff3',
+    1,
+  )
+  c.save()
+  c.clip()
+  glow(c, w / 2, h * 0.26, w * 0.63, tone, active ? 0.47 : 0.32)
+  poly(
+    [
+      [0, 0],
+      [w * 0.61, 0],
+      [0, h * 0.69],
+    ],
+    '#e8e7ff08',
+  )
+  const f = 0.5 + 0.4 * sin(time * 2 + i * 4)
+  for (let j = 0; j < 7; j++) {
+    const x = ((j * 41 + i * 29) % 177) + 19,
+      y = ((j * 17 + i * 3) % 94) + 20
+    flare(c, x, y, (j % 3 ? 2.3 : 4) + f, edge + 'bf')
+  }
+  c.restore()
+  oval(w * 0.5, 120, 54, 7, '#0807258a')
+  oval(w * 0.5, 120, 45, 4, tone + '3a')
+  render(w / 2, 68 + (active ? sin(time * 2.8) * 2 : 0))
+  text(name, w / 2, 146, 24, '#ffffff', '#0a072b', 5)
+  box(w / 2 - 66, 165, 132, 31, 16, '#09092dd6', '#4a3880', 1.3)
+  if (owned)
+    text(
+      equipped ? 'Equipped' : 'Owned',
+      w / 2,
+      182,
+      19,
+      equipped ? '#bcff31' : '#7bffff',
+      null,
+    )
+  else {
+    const label = amount(cost),
+      half = (textWidth(label, 20) + 30) / 2
+    ;(cost < 0 ? gem : coin)(w / 2 - half + 11, 181)
+    text(label, w / 2 + 15, 182, 20, cost < 0 ? '#41f2ff' : '#ffd946', null)
+  }
+  if (fresh)
+    at(w - 28, 13, 1, -0.14, () => {
+      box(
+        -34,
+        -14,
+        68,
+        29,
+        13,
+        linear(-14, 29, '#ff7ed3', '#ff0b90'),
+        '#fface0',
+        1.8,
+      )
+      text('NEW', 0, 0.5, 17, 'white', '#b51e81', 2)
+    })
+  if (active) tick(23, 23)
+  c.restore()
+}
 
 export function createDiscShop({ user, button, el, choose }) {
   let skin = 0,
@@ -96,7 +233,7 @@ export function createDiscShop({ user, button, el, choose }) {
         81,
         () => choose(next),
         active ? 'aqua' : '',
-        27,
+        29,
       )
       b.setAttribute('aria-pressed', String(active))
     })
@@ -120,83 +257,6 @@ export function createDiscShop({ user, button, el, choose }) {
       b.style.boxShadow = 'none'
       cards.push(b)
     })
-  }
-  function linear(y, h, ...colors) {
-    const g = c.createLinearGradient(0, y, 0, y + h)
-    colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color))
-    return g
-  }
-  function poly(pts, fill, line, w = 1, closed = true) {
-    c.beginPath()
-    for (const [x, y] of pts) c.lineTo(x, y)
-    if (closed) c.closePath()
-    if (fill) {
-      c.fillStyle = fill
-      c.fill()
-    }
-    if (line) {
-      c.strokeStyle = line
-      c.lineWidth = w
-      c.stroke()
-    }
-  }
-  const path = (pts, color, w) => poly(pts, null, color, w, false)
-  function title(str, x, y, size, fill, edge) {
-    c.save()
-    c.translate(x, y)
-    c.transform(1, 0, -0.085, 1, 0, 0)
-    text(str, 0, 5, size, edge, '#090925', 11)
-    text(str, 0, 4, size, edge, edge, 6)
-    text(
-      str,
-      0,
-      0,
-      size,
-      linear(-size * 0.45, size, '#ffffff', fill, fill),
-      null,
-    )
-    c.restore()
-  }
-  function coin(x, y) {
-    oval(x, y, 11, 11, '#cc6717', '#582549', 2)
-    oval(
-      x,
-      y - 1,
-      10.5,
-      10.5,
-      linear(y - 11, 21, '#fffeb0', '#ffce22', '#ffab16'),
-      '#ffef9c',
-      1.5,
-    )
-    oval(x, y - 1, 7.2, 7.2, '#ffa12f', '#dc7214', 1)
-    flare(c, x, y - 1, 6.8, '#fff49b', 5, -PI / 2, 0.53)
-    flare(c, x - 7, y - 8, 3, '#fff')
-  }
-  function gem(x, y) {
-    const p = [
-      [-12, -3],
-      [-6, -9],
-      [6, -9],
-      [12, -3],
-      [0, 10],
-      [-5, -3],
-      [5, -3],
-    ].map(([a, b]) => [x + a, y + b])
-    poly(p.slice(0, 5), '#42ffff', '#91faff', 1.5)
-    ;[
-      [0, 1, 5],
-      [0, 5, 4],
-      [5, 6, 4],
-      [1, 2, 6, 5],
-      [2, 3, 6],
-      [6, 3, 4],
-    ].forEach((inds, i) =>
-      poly(
-        inds.map((j) => p[j]),
-        ['#edffff', '#12a6ff', '#31eaff', '#96ffff', '#1edefb', '#0586fb'][i],
-      ),
-    )
-    flare(c, x - 5, y - 5, 4, 'white')
   }
   const renders = new Map()
   function thumb(i, x, y, r) {
@@ -230,117 +290,25 @@ export function createDiscShop({ user, button, el, choose }) {
       (326 * r) / 142,
     )
   }
-  function drawCard(i, xx, yy) {
-    c.save()
-    c.translate(xx, yy)
-    const s = SKINS[i],
-      active = id === i,
-      w = 215,
-      h = 205,
-      r = 24
-    const hover = cards[i].matches(':hover')
-    const width = active ? 4 : 2
-    if (active) {
-      c.shadowColor = '#a6ff24'
-      c.shadowBlur = 16
-    }
-    box(0, 6, w, h, r, '#120a37', '#0a0625', 3)
-    box(
-      0,
-      0,
-      w,
-      h,
-      r,
-      linear(0, h, '#7051b0', '#362174', '#261257'),
-      active ? '#baff30' : hover ? '#7cf9ff' : '#9175da',
-      width,
+  function drawCard(i, x, y) {
+    const { name, tone, edge } = SKINS[i],
+      n = slot(i)
+    shopCard(
+      {
+        x,
+        y,
+        name,
+        tone,
+        edge,
+        active: id === i,
+        hover: cards[i].matches(':hover'),
+        cost: discCosts[n],
+        owned: user.owned.includes('d' + n),
+        equipped: user.skin === n,
+      },
+      (cx, cy) => thumb(i, cx, cy, 74),
+      { time, seed: i, fresh: !old && i === 2 },
     )
-    c.shadowBlur = 0
-    box(
-      4,
-      4,
-      w - 8,
-      h - 8,
-      r - 4,
-      linear(4, h - 8, active ? '#50407e' : '#453585', '#19133e', '#120e35'),
-      '#fff3',
-      1,
-    )
-    c.save()
-    c.clip()
-    glow(c, w / 2, h * 0.26, w * 0.63, s.tone, active ? 0.47 : 0.32)
-    poly(
-      [
-        [0, 0],
-        [w * 0.61, 0],
-        [0, h * 0.69],
-      ],
-      '#e8e7ff08',
-    )
-    const f = 0.5 + 0.4 * sin(time * 2 + i * 4)
-    for (let j = 0; j < 7; j++) {
-      const x = ((j * 41 + i * 29) % 177) + 19,
-        y = ((j * 17 + i * 3) % 94) + 20
-      flare(c, x, y, (j % 3 ? 2.3 : 4) + f, s.edge + 'bf')
-    }
-    c.restore()
-    oval(w * 0.5, 120, 54, 7, '#0807258a')
-    oval(w * 0.5, 120, 45, 4, s.tone + '3a')
-    thumb(i, w / 2, 68 + (active ? sin(time * 2.8) * 2 : 0), 74)
-    text(s.name, w / 2, 146, 24, '#ffffff', '#0a072b', 4)
-    const n = slot(i),
-      cost = discCosts[n],
-      currency = cost >= 0,
-      owned = user.owned.includes('d' + n)
-    box(w / 2 - 66, 165, 132, 31, 16, '#09092dd6', '#4a3880', 1.3)
-    if (owned)
-      text(
-        user.skin === n ? 'Equipped' : 'Owned',
-        w / 2,
-        181,
-        20,
-        user.skin === n ? '#bcff31' : '#7bffff',
-        null,
-      )
-    else {
-      if (currency) coin(w / 2 - 42, 181)
-      else gem(w / 2 - 32, 181)
-      text(
-        amount(cost),
-        w / 2 + 13,
-        181,
-        20,
-        currency ? '#ffd946' : '#41f2ff',
-        null,
-      )
-    }
-    if (!old && i === 2)
-      at(w - 28, 13, 1, -0.14, () => {
-        box(
-          -34,
-          -14,
-          68,
-          29,
-          13,
-          linear(-14, 29, '#ff7ed3', '#ff0b90'),
-          '#fface0',
-          1.8,
-        )
-        text('NEW', 0, 0.5, 17, 'white', '#b51e81', 2)
-      })
-    if (active) {
-      oval(23, 23, 15, 15, '#b5ff28', '#223232', 2)
-      path(
-        [
-          [16, 23],
-          [21.5, 28.5],
-          [30, 17],
-        ],
-        '#191534',
-        4.2,
-      )
-    }
-    c.restore()
   }
   function showcase() {
     const s = model(skin),
@@ -403,7 +371,7 @@ export function createDiscShop({ user, button, el, choose }) {
         tilt,
         -0.27 + 0.026 * sin(time * 1.26),
       )
-    title(s.name, x, 135, 40, s.flare, s.deep)
+    shopTitle(s.name, x, 135, 40, s.flare, s.deep)
     c.save()
     c.translate(x, 520)
     box(-110, -17, 220, 35, 18, '#0a0b2ee8', '#62579d', 1.6)

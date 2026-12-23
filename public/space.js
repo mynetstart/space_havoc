@@ -215,7 +215,7 @@ export function universe(c, t, view, home, full) {
   c.drawImage(edge, -80 - x * 0.055, 263 - y * 0.065)
   if (!home) {
     c.fillStyle = view ? '#05072b51' : '#07092d6b'
-    c.fillRect(0, 0, 1280, 720)
+    c.fillRect(-400, -300, 2080, 1320)
   }
   for (const [u, v, r] of [
     [38, 478, 53],
