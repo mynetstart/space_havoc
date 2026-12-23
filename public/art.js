@@ -1,3 +1,5 @@
+import { firstRemix, remixes, isRemix } from './discs.js'
+import { drawRemix, remixTrail } from './forge.js'
 import { actor } from './rig.js'
 import { universe } from './space.js'
 import {
@@ -156,9 +158,14 @@ export const skinColors = [
   '#aeff3a',
   '#ff3d44',
   '#b67cff',
+  ...remixes.map((skin) => skin.tone),
 ]
 export function disc(x, y, s, skin = 0, t = 0, a = -0.2) {
-  const col = skinColors[skin]
+  if (isRemix(skin)) {
+    drawRemix(c, skin - firstRemix, x, y, s * 78, t, a)
+    return
+  }
+  const col = skinColors[skin] ?? skinColors[0]
   at(x, y, s, a, () => {
     aura(0, 0, 95, col + '88')
     c.scale(1, 0.47)
@@ -958,30 +965,24 @@ function ring(g, t) {
 function pickup({ x, y, kind }, t) {
   const { color, dark } = pickupInfo[kind]
   oval(x, y + 6, 39, 15, color + '3e', color, 2)
-  at(
-    x,
-    y - 21 + 6 * Math.sin(t * 4),
-    1,
-    0.22 + 0.1 * Math.sin(t * 3),
-    () => {
-      aura(0, 0, 68, color + 'bb')
-      box(-16, -25, 32, 50, 10, lin(-24, 48, white, dark, '#113a64'), white, 2)
-      for (const d of [-1, 1])
-        box(-16, d * 22 - 5, 32, 10, 3, goldColor, white, 2)
-      if (kind === 'guard')
-        poly([0, -15, 11, -10, 9, 6, 0, 15, -9, 6, -11, -10], color, navy, 1.5)
-      else if (kind === 'mega') {
-        oval(0, 0, 12, 12, color, navy, 1.5)
-        oval(0, 0, 5, 5, white)
-      } else
-        poly(
-          [2, -15, -10, 3, 0, 3, -4, 16, 10, -3, 2, -3, 7, -15],
-          '#edff65',
-          '#417024',
-          1,
-        )
-    },
-  )
+  at(x, y - 21 + 6 * Math.sin(t * 4), 1, 0.22 + 0.1 * Math.sin(t * 3), () => {
+    aura(0, 0, 68, color + 'bb')
+    box(-16, -25, 32, 50, 10, lin(-24, 48, white, dark, '#113a64'), white, 2)
+    for (const d of [-1, 1])
+      box(-16, d * 22 - 5, 32, 10, 3, goldColor, white, 2)
+    if (kind === 'guard')
+      poly([0, -15, 11, -10, 9, 6, 0, 15, -9, 6, -11, -10], color, navy, 1.5)
+    else if (kind === 'mega') {
+      oval(0, 0, 12, 12, color, navy, 1.5)
+      oval(0, 0, 5, 5, white)
+    } else
+      poly(
+        [2, -15, -10, 3, 0, 3, -4, 16, 10, -3, 2, -3, 7, -15],
+        '#edff65',
+        '#417024',
+        1,
+      )
+  })
 }
 // Corner brackets mark the rival that an automatic throw will go for.
 function lockMarker(g, me, t) {
@@ -1035,8 +1036,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     }
     if (e.type === 'dash') view.runners[e.who].after = []
     if (e.who === me || e.by === me) play(e.type, e.by === me)
-    if (e.type === 'hit')
-      view.feed.push({ by: e.by, who: e.who, birth: t })
+    if (e.type === 'hit') view.feed.push({ by: e.by, who: e.who, birth: t })
     const word = callout(e, me)
     if (motion || word || e.type === 'hit')
       view.particles.push({
@@ -1147,7 +1147,15 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
         oval(p.x, p.y - 53, 53, 72, pickupInfo.guard.color + '1f')
         for (let k = 0; k < 3; k++) {
           c.beginPath()
-          c.ellipse(p.x, p.y - 53, 53, 72, 0, spin + k * 2.09, spin + k * 2.09 + 1.5)
+          c.ellipse(
+            p.x,
+            p.y - 53,
+            53,
+            72,
+            0,
+            spin + k * 2.09,
+            spin + k * 2.09 + 1.5,
+          )
           fill(null, pickupInfo.guard.color, 4)
         }
       }
@@ -1172,7 +1180,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     g.ps.forEach((p, i) => {
       const a = view.runners[i].samples,
         d = p.disc,
-        col = p.skin ? skinColors[p.skin] : colors[p.alien]
+        col = (p.skin && skinColors[p.skin]) || colors[p.alien]
       if (!d) {
         a.length = 0
         return
@@ -1181,18 +1189,29 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       if (!a.length || a.at(-1).x !== d.x || a.at(-1).y !== d.y)
         a.push({ ...d, time: t })
       while (a.length && a[0].time < t - 0.24) a.shift()
-      for (let j = 1; j < a.length; j++) {
-        const k = j / a.length
-        for (const [w, f] of [
-          [d.mega ? 44 : 26, col + '46'],
-          [d.mega ? 19 : 11, col],
-          [3, white],
-        ])
-          stroke(a[j - 1].x, a[j - 1].y, a[j].x, a[j].y, f, w * k)
+      if (motion && isRemix(p.skin)) {
+        remixTrail(c, p.skin - firstRemix, a, t, d.mega ? 0.84 : 0.57)
+      } else {
+        for (let j = 1; j < a.length; j++) {
+          const k = j / a.length
+          for (const [w, f] of [
+            [d.mega ? 44 : 26, col + '46'],
+            [d.mega ? 19 : 11, col],
+            [3, white],
+          ])
+            stroke(a[j - 1].x, a[j - 1].y, a[j].x, a[j].y, f, w * k)
+        }
       }
       oval(d.x + 6, d.y + 19, 27, 10, '#0608246e')
       aura(d.x, d.y, 68, col + 'b9')
-      disc(d.x, d.y, d.mega ? 0.6 : 0.386, p.skin, t * 3, Math.sin(t * 9) * 0.28)
+      disc(
+        d.x,
+        d.y,
+        d.mega ? 0.6 : 0.386,
+        p.skin,
+        t * 3,
+        Math.sin(t * 9) * 0.28,
+      )
     })
     lockMarker(g, me, t)
     warning(g, me, t)

@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
+import { discId } from './public/discs.js'
 import { session, hub, identity } from './friends.js'
 export { Friends } from './friends.js'
 import { game, step, dt, empty, clamp, names } from './public/game.js'
@@ -109,7 +110,7 @@ export class ArenaRoom extends DurableObject {
     const player = {
       name,
       alien,
-      skin: choice(opt.get('skin'), 7),
+      skin: discId(opt.get('skin')),
       emoji: choice(opt.get('emoji'), 3),
     }
     const member = { sock, player, requests: 0, since: Date.now() }

@@ -43,6 +43,21 @@ Sehingga tiga kapsul boleh berada di arena pada satu masa.
 | Black Hole Rim | Tarikan graviti ke tengah |
 | UFO Hangar | Pancaran tarikan bergerak |
 
+## Disc Skins dan Remix
+
+Buka **Shop → Disc Skins**, pilih **Original** atau **Remix**, kemudian seret cakera untuk melihatnya dari sudut lain. **Test Throw** menunjukkan lintasan pergi dan balik untuk setiap skin tanpa pembelian. Pilih **Plasma** untuk kembali kepada cakera percuma.
+
+| Remix | Syiling |
+| --- | ---: |
+| Solar Flare | 4,500 |
+| Ice Cap | 5,500 |
+| Star Pop | 6,500 |
+| Volt | 7,500 |
+| Inferno | 9,000 |
+| Royal | 12,000 |
+
+Remix ialah kosmetik berasingan. Semua pemain mendapat kelajuan, jarak dan saiz perlanggaran yang sama untuk jenis lontaran yang sama. Setiap kemenangan memberi 120 syiling. Pemain lain mendapat 30 syiling dan 10 lagi bagi setiap mata. Baki dan pemilikan disimpan dalam pelayar seperti skin asal. Pelayan mengesahkan julat ID skin sahaja.
+
 ## Tambah dan jemput rakan
 
 1. Buka **Friends** dan tekan kod lapan aksara di bawah **My Friend Code** untuk menyalinnya. Kongsi dengan rakan anda.

@@ -1,3 +1,13 @@
+import {
+  discCosts,
+  firstRemix,
+  discId,
+  balanceFor,
+  price,
+  equip,
+  amount,
+} from './discs.js'
+import { createDiscShop } from './disc-shop.js'
 import { createFriends } from './social.js'
 import {
   names,
@@ -61,6 +71,7 @@ let user = {
 try {
   Object.assign(user, JSON.parse(localStorage.getItem(saveKey)))
 } catch {}
+user.skin = discId(user.skin)
 function save() {
   try {
     localStorage.setItem(saveKey, JSON.stringify(user))
@@ -128,7 +139,7 @@ let page,
   arena = 0,
   pick = user.alien,
   tab = 1,
-  item = 1,
+  item = user.skin || firstRemix,
   mode = 'quick',
   g,
   me = 0
@@ -152,23 +163,19 @@ let move = empty(),
   touchFire = false,
   clickFire = false,
   pressUntil = 0
-const skinNames = [
-  'Plasma',
-  'Solar Flare',
-  'Ice Cap',
-  'Star Pop',
-  'Volt',
-  'Inferno',
-  'Royal',
-]
+const discShop = createDiscShop({
+  user,
+  button,
+  el,
+  beep,
+  choose(id, testing) {
+    item = id
+    show(testing ? 'testThrow' : 'shop')
+  },
+})
 const emoji = ['♥', '★', '!']
-const costs = [
-  [0, 0, 0, 0, 900, -75],
-  [0, 750, -60, -90, 500, 850, -100],
-  [0, 250, 300],
-]
+const costs = [[0, 0, 0, 0, 900, -75], discCosts, [0, 250, 300]]
 const fields = ['alien', 'skin', 'emoji']
-const price = (n) => (n < 0 ? '◆ ' + -n : '● ' + n)
 const playerName = () => user.name || names[user.alien]
 function toast(s) {
   notice = s
@@ -320,6 +327,7 @@ function home() {
   show('home')
 }
 function show(s) {
+  if (page === 'shop') until = 0
   if (page !== s) {
     entered = performance.now() / 1000
     if (user.motion && s !== 'battle')
@@ -555,70 +563,58 @@ function show(s) {
         66,
         () => {
           tab = i
-          item = i === 1 ? 1 : 0
+          item = i === 1 ? user.skin || firstRemix : 0
           show('shop')
         },
         tab === i ? 'aqua' : '',
         28,
       )
     })
-    if (tab === 1)
-      button(
-        'Original disc',
-        747,
-        594,
-        283,
-        67,
-        () => {
-          item = 0
-          show('shop')
-        },
-        item === 0 ? 'aqua' : '',
-        26,
-      )
-    costs[tab].forEach((n, i) => {
-      const j = tab === 1 ? i - 1 : i
-      if (j < 0) return
-      const b = tile(
-        [names, skinNames, emoji][tab][i],
-        537 + (j % 3) * 238,
-        146 + Math.floor(j / 3) * 214,
-        220,
-        196,
-        i === item,
-        () => {
-          item = i
-          show('shop')
-        },
-      )
-      if (tab === 1 && i === 3) b.innerHTML += '<b>NEW</b>'
-    })
+    if (tab === 1) discShop.controls(item, false)
+    else
+      costs[tab].forEach((_, i) => {
+        tile(
+          (tab === 0 ? names : emoji)[i],
+          537 + (i % 3) * 238,
+          146 + Math.floor(i / 3) * 214,
+          220,
+          196,
+          i === item,
+          () => {
+            item = i
+            show('shop')
+          },
+        )
+      })
     const key = 'ade'[tab] + item,
       fieldName = fields[tab],
       cost = costs[tab][item],
-      currency = cost < 0 ? 'gems' : 'coins'
+      currency = balanceFor(cost)
     const owned = user.owned.includes(key),
       equipped = user[fieldName] === item
     button(
       equipped ? 'Equipped' : owned ? 'Equip' : 'Buy  ' + price(cost),
       65,
-      564,
+      tab === 1 ? 601 : 564,
       396,
-      92,
+      tab === 1 ? 81 : 92,
       () => {
-        if (!owned) {
-          if (user[currency] < Math.abs(cost))
-            return toast('Not enough ' + currency)
-          user[currency] -= Math.abs(cost)
-          user.owned.push(key)
+        if (!equip(user, fieldName, key, item, cost)) {
+          return toast(
+            amount(Math.abs(cost) - user[currency]) +
+              ' more ' +
+              currency +
+              ' needed',
+          )
         }
-        user[fieldName] = item
         save()
         show('shop')
       },
       'lime',
-      38,
+      tab === 1 ? 32 : 38,
     )
+  } else if (s === 'testThrow') {
+    discShop.controls(item, true)
   } else if (s === 'battle') {
     social.screen(s)
     if (paused) {
@@ -845,6 +841,7 @@ function controls() {
   )
 }
 window.addEventListener('keydown', (e) => {
+  if (page === 'testThrow' && e.code === 'Escape') return show('shop')
   if (page !== 'battle') return
   if (e.code === 'Escape' && !e.repeat) {
     pause()
@@ -1351,21 +1348,20 @@ function draw(time) {
         31,
         cyan,
       )
+  } else if (page === 'testThrow' || (page === 'shop' && tab === 1)) {
+    discShop.draw(elapsed)
   } else if (page === 'shop') {
-    const label = [names, skinNames, emoji][tab]
+    const label = tab === 0 ? names : emoji
     text(label[item], 260, 183, 46, gold)
     podium(263, 475, 0.51, gold)
     const render = (i, x, y, s) => {
       if (tab === 0) alien(i, x, y, s * 0.6, 0.3, t)
-      else if (tab === 1) disc(x, y, s, i, t, -0.35)
       else text(emoji[i], x, y, 73 * s, pink)
     }
     render(item, 260, 342 + wave, tab === 0 ? 1.97 : 2.35)
     costs[tab].forEach((n, i) => {
-      const j = tab === 1 ? i - 1 : i
-      if (j < 0) return
-      const x = 537 + (j % 3) * 238,
-        y = 146 + Math.floor(j / 3) * 214
+      const x = 537 + (i % 3) * 238,
+        y = 146 + Math.floor(i / 3) * 214
       card(x, y, 220, 196, '#9889ff', i === item)
       render(i, x + 110, y + 78, 0.98)
       text(
