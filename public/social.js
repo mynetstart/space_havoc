@@ -42,7 +42,7 @@ export function createFriends({
   iconButton,
   field,
   back,
-  beep,
+  play,
   user,
   playerName,
   openRoom,
@@ -124,7 +124,7 @@ export function createFriends({
         if (added)
           message(tr('{name} accepted your request', { name: added.name }))
         if (asked) {
-          beep(720, 0.18)
+          play('notice')
           message(tr('Friend request from {name}', { name: asked.name }))
         }
       }
@@ -146,7 +146,7 @@ export function createFriends({
       if (!contacts.some((p) => p.id === m.from && p.kind === 'friend')) return
       pending = pending.filter((p) => p.from !== m.from)
       pending.push({ ...m, expires: Date.now() + m.ttl })
-      beep(790, 0.24)
+      play('notice')
       popup()
     }
   }
@@ -240,7 +240,7 @@ export function createFriends({
       if (action === 'Join') b.className = 'lime'
       b.textContent = tr(action)
       b.onclick = () => {
-        beep()
+        play(action === 'Join' ? 'tap' : 'back')
         pending.shift()
         if (action === 'Join' && m.expires > Date.now()) join(m.code)
         popup()
@@ -294,6 +294,7 @@ export function createFriends({
       const id = input.value.toUpperCase().replace(/[\s-]/g, '')
       if (!/^[A-HJ-NP-Z2-9]{8}$/.test(id)) {
         input.setAttribute('aria-invalid', 'true')
+        play('error')
         input.focus()
         return message(tr('Enter an 8-character friend code'))
       }

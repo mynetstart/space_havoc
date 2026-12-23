@@ -11,6 +11,7 @@ const ms = {
   'Player name': 'Nama pemain',
   Language: 'Bahasa',
   Sound: 'Bunyi',
+  Music: 'Muzik',
   Effects: 'Animasi',
   'Full screen': 'Skrin penuh',
   'Install app': 'Pasang aplikasi',

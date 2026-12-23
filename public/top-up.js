@@ -53,6 +53,7 @@ export function createTopUp({
   field,
   tile,
   toast,
+  play,
   reload,
 }) {
   let cards = [],
@@ -97,6 +98,7 @@ export function createTopUp({
     const code = cleanCode(input.value)
     if (!isCode(code)) {
       input.setAttribute('aria-invalid', 'true')
+      play('error')
       input.focus()
       return toast(tr('Enter the 12-character code'))
     }

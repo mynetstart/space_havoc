@@ -118,7 +118,7 @@ Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimp
 - Dalam bilik peribadi, jika hos keluar, pemain seterusnya mengambil alih. Bot menggantikan pemain yang terputus semasa perlawanan. Rakan baharu boleh masuk di lobi sebelum perlawanan bermula atau selepas perlawanan tamat.
 - Perlawanan sentiasa dalam talian dan diteruskan ketika menu jeda dibuka.
 - Bilik disimpan dalam memori. Bilik kosong dibersihkan dan lobi tanpa perlawanan ditutup selepas tiga minit. Deployment atau restart boleh menamatkan sesi aktif.
-- Nama, tetapan bunyi dan animasi, syiling, permata dan barangan kosmetik disimpan di `localStorage` pelayar. Tiada akaun, transaksi wang sebenar atau penyegerakan inventori antara peranti. Kod bilik membolehkan sesiapa yang memilikinya menyertai lobi.
+- Nama, tetapan bunyi, muzik dan animasi, syiling, permata dan barangan kosmetik disimpan di `localStorage` pelayar. Tiada akaun, transaksi wang sebenar atau penyegerakan inventori antara peranti. Kod bilik membolehkan sesiapa yang memilikinya menyertai lobi.
 - Paparan 2.5D menggunakan Canvas 2D. Modul `public/rig.js` mengunjurkan sendi watak ke ruang skrin dan menjana tekstur pencahayaan pada sfera. Modul `public/space.js` menjana nebula, planet dan lapisan paralaks. Lantai, potret dan logo dijana sekali dan digunakan semula. Nisbah resolusi grafik dihadkan kepada 1.5 kali skala asal. Tiada model luaran, CDN, WebGL atau imej piksel diperlukan.
 
 ## Antara muka dan fon
@@ -127,6 +127,19 @@ Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimp
 - Tajuk, butang dan nombor menggunakan Lilita One. Teks kecil menggunakan Fredoka. Kedua-dua fon disimpan dalam `public/fonts` di bawah lesen SIL Open Font License 1.1 dan salinan lesen disertakan.
 - Warna butang ditetapkan melalui empat pemboleh ubah CSS dalam `public/style.css`. Ikon butang ialah SVG dalam `public/app.js`. Syiling, permata dan emote dilukis dalam `public/art.js`.
 - `shopCard()` dalam `public/disc-shop.js` melukis kad untuk tab Aliens, Emotes dan Top Up serta kad Disc Skins.
+
+## Muzik dan kesan bunyi
+
+Menu mempunyai lagu sendiri. Setiap arena mempunyai melodi lawan yang berbeza di atas dram dan bes yang sama. Apabila zon mula mengecil, lapisan tambahan masuk dan tempo naik. Suis Bunyi dan Muzik berasingan dalam Tetapan dan dalam menu perlawanan. Bunyi berhenti apabila game berada di latar belakang.
+
+Tiada fail audio dalam repo. Semua bunyi dikira oleh kod sendiri, jadi tiada muat turun besar atau lesen muzik.
+
+- `public/synth.js` ialah alat asas: nada, hingar, penapis, gema dan notasi lagu seperti `E5:3 G5:3`. Panjang nota dikira dalam 1/16.
+- `public/effects.js` menyimpan resipi setiap kesan. Nombor pertama ialah panjang dalam saat dan nombor kedua ialah aras paling kuat.
+- `public/tunes.js` menyimpan lagu. `band`, `lead0` hingga `lead3` dan `rush` mesti sama panjang kerana dimainkan serentak.
+- `public/sound-worker.js` mengira bunyi dalam worker supaya gambar tidak tersekat.
+- `public/sound.js` memainkan semuanya. Pelayar hanya membenarkan audio selepas ketikan pertama.
+- `cue()` dan `listen()` dalam `public/app.js` menentukan bunyi bagi setiap kejadian perlawanan, termasuk arah dan jaraknya.
 
 ## Pembangunan dan ujian
 

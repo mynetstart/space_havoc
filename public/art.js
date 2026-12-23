@@ -1349,11 +1349,10 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
         view.last = { x: e.x, y: e.y }
         if (motion && (e.who === me || e.who === focus || e.by === me))
           view.punch = 1
-        if (e.who === me || e.who === focus || e.by === me) play('slice')
       }
     }
     if (e.type === 'dash') view.runners[e.who].after = []
-    if (e.who === me || e.by === me) play(e.type, e.by === me)
+    play(e)
     if (e.type === 'hit') view.feed.push({ by: e.by, who: e.who, birth: t })
     const word = callout(e, me)
     if (motion || word || e.type === 'hit')
