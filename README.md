@@ -103,6 +103,8 @@ Ujian rakan meliputi permintaan semasa luar talian, persetujuan, status merentas
 
 ## Cloudflare Workers
 
+Cloudflare Workers Builds disambungkan ke `mynetstart/space_havoc`. Setiap push ke `main` mencetuskan deployment produksi dengan `npx wrangler deploy` dari direktori akar projek. Semak log build untuk Worker `space-havoc` sebelum membuat deployment manual.
+
 `wrangler.toml` menetapkan Worker `space-havoc`, binding aset `ASSETS`, binding Durable Object `ROOMS` dan `FRIENDS`, serta migrasi SQLite `v1` untuk `ArenaRoom` dan `v2` untuk `Friends`.
 
 ```sh
