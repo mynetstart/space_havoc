@@ -175,7 +175,10 @@ test('idle players still produce one winner via the shrinking zone', () => {
 test('opening lanes block automatic throws between stationary spawn points', () => {
   for (const map of [0, 1, 2, 3]) {
     const g = setup(map)
-    step(g, g.ps.map(() => ({ ...empty(), fire: true })))
+    step(
+      g,
+      g.ps.map(() => ({ ...empty(), fire: true })),
+    )
     for (let i = 0; i < 35; i++) step(g, [])
     assert.ok(g.ps.every((p) => p.alive && !p.disc))
   }

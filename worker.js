@@ -4,6 +4,7 @@ import { session, hub, identity } from './friends.js'
 import { redeem } from './redeem.js'
 export { Friends } from './friends.js'
 import { game, step, dt, empty, clamp, names } from './public/game.js'
+import { pack, hear, count, labels, keep, protocol } from './public/net.js'
 
 export default {
   async fetch(req, env) {
@@ -85,6 +86,8 @@ export class ArenaRoom extends DurableObject {
       sock.close(1000, 'Unavailable')
       return response
     }
+    if (opt.get('v') !== String(protocol))
+      return refuse('Refresh the page to update')
     if (creating && this.members.size) return refuse('Code already taken')
     if (!creating && !this.members.size) return refuse('Room not found')
     if (this.match && !this.match.over) return refuse('Match in progress')
@@ -146,13 +149,10 @@ export class ArenaRoom extends DurableObject {
       }
       if (!quick && m.type === 'start' && id === this.host && !this.timer)
         this.start()
-      if (
-        m.type === 'move' &&
-        this.timer &&
-        this.match.ps[id].alive &&
-        !this.match.breakTime
-      ) {
+      if (m.type === 'move' && this.timer) {
         const u = this.inputs[id]
+        hear(u, m)
+        if (!this.match.ps[id].alive || this.match.breakTime) return
         u.updated = Date.now()
         u.x = Number.isFinite(m.x) ? clamp(m.x, -1, 1) : 0
         u.y = Number.isFinite(m.y) ? clamp(m.y, -1, 1) : 0
@@ -249,7 +249,7 @@ export class ArenaRoom extends DurableObject {
     this.inputs = [empty(), empty(), empty(), empty()]
     let last = Date.now(),
       acc = 0,
-      frame = 0
+      tick = 0
     this.timer = setInterval(() => {
       const now = Date.now()
       acc += Math.min(250, now - last) / 1000
@@ -263,18 +263,19 @@ export class ArenaRoom extends DurableObject {
             updated: 0,
           })
       }
+      const before = tick
       while (acc >= dt) {
         const round = this.match.round
         step(this.match, this.inputs)
+        this.inputs.forEach(count)
         if (round !== this.match.round)
-          this.inputs = this.inputs.map(() => empty())
+          this.inputs = this.inputs.map((u) => ({ ...empty(), ...keep(u) }))
         acc -= dt
+        tick++
       }
-      if (frame++ % 2 === 0 || this.match.over) {
-        const msg = JSON.stringify(
-          { type: 'frame', state: this.match },
-          (k, v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v),
-        )
+      if (tick > before) {
+        const acks = JSON.stringify(labels(this.inputs))
+        const msg = `{"type":"frame","at":${tick},"acks":${acks},"state":${pack(this.match)}}`
         for (const m of this.members.values()) {
           try {
             m.sock.send(msg)

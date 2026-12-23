@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
+import { unpack, protocol } from '../public/net.js'
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:8787').origin
 const all = []
 async function until(fn) {
@@ -11,14 +12,14 @@ async function until(fn) {
 }
 function join(name) {
   const ws = new WebSocket(
-    origin.replace(/^http/, 'ws') + '/quick?name=' + name,
+    origin.replace(/^http/, 'ws') + `/quick?v=${protocol}&name=${name}`,
     { headers: { Origin: origin } },
   )
   all.push(ws)
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data)
     if (m.type === 'room') ws.room = m
-    if (m.type === 'frame') ws.frame = m.state
+    if (m.type === 'frame') ws.frame = unpack(m.state)
     if (m.error) throw Error(m.error)
   }
   ws.onerror = (e) => console.error(e.message)

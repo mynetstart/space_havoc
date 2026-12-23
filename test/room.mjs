@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
+import { unpack, protocol } from '../public/net.js'
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:8787').origin
 const code = crypto.randomUUID().slice(0, 6).toUpperCase()
 const all = []
@@ -12,7 +13,7 @@ async function until(ok) {
 }
 async function connect(query) {
   const ws = new WebSocket(
-    origin.replace(/^http/, 'ws') + '/room/' + code + '?' + query,
+    origin.replace(/^http/, 'ws') + `/room/${code}?v=${protocol}&${query}`,
     { headers: { Origin: origin } },
   )
   all.push(ws)
@@ -21,7 +22,7 @@ async function connect(query) {
     if (m.error) ws.failure = m.error
     if (m.type === 'room') ws.lobby = m
     if (m.type === 'frame') {
-      ws.frame = m.state
+      ws.frame = unpack(m.state)
       // Observe the motion over time, even if another handshake takes seconds.
       if (ws.frame.ps[1].x > -650) ws.moved = true
     }

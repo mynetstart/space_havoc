@@ -14,6 +14,7 @@ import { createDiscShop, shopCard, shopTitle } from './disc-shop.js'
 import { createTopUp } from './top-up.js'
 import { createFriends } from './social.js'
 import { sceneTime } from './slice.js'
+import { createNet, protocol } from './net.js'
 import {
   names,
   colors,
@@ -25,6 +26,7 @@ import {
   safeRadius,
   arenaScale,
   dashTime,
+  nextArena,
 } from './game.js'
 import {
   sky,
@@ -38,6 +40,8 @@ import {
   floor,
   battlefield,
   beginFrame,
+  pace,
+  prepare,
   text,
   star,
   hangar,
@@ -229,7 +233,8 @@ let socket,
   ranking,
   reward = 0
 let last = 0,
-  latest,
+  net,
+  seen,
   received = 0
 let move = empty(),
   keys = {},
@@ -814,6 +819,7 @@ function connect(create) {
     skin: user.skin,
     emoji: user.emoji,
     arena,
+    v: protocol,
   })
   if (create) params.set('create', '1')
   const ws = new WebSocket(
@@ -861,39 +867,9 @@ function connect(create) {
       }
     }
     if (m.type === 'frame') {
-      if (page !== 'battle') begin(m.state)
-      latest = m.state
       received = performance.now() / 1000
-      const old = g
-      g = m.state
-      for (const [i, p] of g.ps.entries()) {
-        const q = old.ps[i]
-        const warp = Math.hypot(p.x - q.x, p.y - q.y) > 124
-        p.fromX = warp ? p.x : q.x
-        p.fromY = warp ? p.y : q.y
-        if (p.disc && q.disc && p.disc.age > q.disc.age) {
-          p.disc.fromX = q.disc.x
-          p.disc.fromY = q.disc.y
-        }
-      }
-      if (g.over) {
-        finish()
-        return
-      }
-      const nextRound = g.round !== old.round
-      const dropped = old.ps[me].alive && !g.ps[me].alive
-      const ended = g.breakTime && !old.breakTime
-      if (nextRound) {
-        view = makeView()
-        focus = me
-        beep(360, 0.18)
-      }
-      if (old.ps[focus].alive && !g.ps[focus].alive) fallen = received
-      if (g.ps[me].alive) focus = me
-      else if (!g.ps[focus].alive && received - fallen > sceneTime)
-        spectateNext()
-      if (ended) beep(g.winner === me ? 855 : 320, 0.3, sceneTime)
-      if (nextRound || dropped || ended) show('battle')
+      if (page !== 'battle') net = createNet(me, follow)
+      net.receive(m, received)
     }
   }
   ws.onclose = () => {
@@ -904,13 +880,38 @@ function connect(create) {
     }
   }
 }
+// Runs for every frame of the match at the time it is due on screen.
+function follow(state) {
+  if (page !== 'battle') begin(state)
+  const old = g
+  g = state
+  if (g.over) {
+    finish()
+    return
+  }
+  const now = performance.now() / 1000
+  const nextRound = g.round !== old.round
+  const dropped = old.ps[me].alive && !g.ps[me].alive
+  const ended = g.breakTime && !old.breakTime
+  if (nextRound) {
+    view = makeView()
+    focus = me
+    lastInput = ''
+    beep(360, 0.18)
+  }
+  if (old.ps[focus].alive && !g.ps[focus].alive) fallen = now
+  if (g.ps[me].alive) focus = me
+  else if (!g.ps[focus].alive && now - fallen > sceneTime) spectateNext()
+  if (ended) beep(g.winner === me ? 855 : 320, 0.3, sceneTime)
+  if (nextRound || dropped || ended) show('battle')
+}
 function startRoom() {
   socket.send('{"type":"start"}')
 }
 function begin(state) {
   focus = me
-  g = state
-  latest = null
+  g = seen = state
+  lastInput = ''
   paused = false
   view = makeView()
   show('battle')
@@ -919,7 +920,6 @@ function begin(state) {
 function pause() {
   paused = !paused
   show('battle')
-  if (socket) transmit()
 }
 function finish() {
   if (mode === 'quick') {
@@ -1038,7 +1038,7 @@ function aim(e) {
   const r = ui.getBoundingClientRect()
   targetX = ((e.clientX - r.left) / r.width) * 1280
   targetY = ((e.clientY - r.top) / r.height) * 720
-  move.angle = aimAngle(view, g.ps[me], targetX, targetY)
+  move.angle = aimAngle(view, seen.ps[me], targetX, targetY)
 }
 const art = document.querySelector('#art')
 // The canvas is wider than the layout on some screens and is aimable as well.
@@ -1065,14 +1065,15 @@ ui.onlostpointercapture = (e) => {
 }
 window.onblur = () => {
   reset()
-  if (page === 'battle') transmit()
+  // Animation stops in the background, so let go of the controls now.
+  if (page === 'battle' && socket && net) send(net.tick, empty())
 }
 function input() {
   const held = (a, b) => (keys[a] || keys[b] ? 1 : 0)
   const x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft')
   const y = held('KeyS', 'ArrowDown') - held('KeyW', 'ArrowUp')
   const tap = performance.now() < pressUntil
-  if (clickFire) move.angle = aimAngle(view, g.ps[me], targetX, targetY)
+  if (clickFire) move.angle = aimAngle(view, seen.ps[me], targetX, targetY)
   else if (!tap) move.angle = undefined
   const u = {
     ...move,
@@ -1083,29 +1084,27 @@ function input() {
   move.dash = move.emote = false
   return u
 }
-// Send changed controls on the next animation frame, up to 40 Hz.
-// A periodic refresh keeps the server's stale-input timeout independent of FPS.
+const read = () =>
+  paused || g.breakTime || !g.ps[me].alive ? empty() : input()
+// Send controls when they change. A periodic refresh keeps the server from
+// treating a held key as a lost connection.
 let sentAt = -Infinity,
   lastInput = ''
-function transmit(force = true) {
-  if (socket?.readyState !== 1) return
+function send(n, u) {
+  if (socket?.readyState !== 1) return false
   const now = performance.now()
-  if (!force && now - sentAt < 25) return
-  const u = input()
-  const message = JSON.stringify({ type: 'move', ...u }, (_, v) =>
+  const controls = JSON.stringify(u, (_, v) =>
     typeof v === 'number' ? Math.round(v * 1000) / 1000 : v,
   )
-  if (
-    !force &&
-    message === lastInput &&
-    !u.dash &&
-    !u.emote &&
-    now - sentAt < 250
+  const news = controls !== lastInput || u.dash || u.emote
+  if (!news && now - sentAt < 250) return false
+  const label = news ? { n } : { n, same: true }
+  socket.send(
+    JSON.stringify({ type: 'move', ...label, ...JSON.parse(controls) }),
   )
-    return
-  socket.send(message)
   sentAt = now
-  lastInput = message
+  lastInput = controls
+  return news
 }
 // Two fighters on each side of the clock, with the round underneath.
 function hud({ label, roundColor, secs, closing, alive, t }) {
@@ -1132,28 +1131,13 @@ function hud({ label, roundColor, secs, closing, alive, t }) {
   text(alive + ' left', 778, 101, 19, lime, null, 0, 'right')
 }
 function renderBattle(t, elapsed) {
-  if (!paused && g.ps[me].alive && !g.breakTime) transmit(false)
-  let scene = g
-  if (socket && latest) {
-    const f = Math.min(1, Math.max(0, (t - received) * 15))
-    scene = {
-      ...g,
-      ps: g.ps.map((p) => ({
-        ...p,
-        x: p.fromX + (p.x - p.fromX) * f,
-        y: p.fromY + (p.y - p.fromY) * f,
-        disc:
-          p.disc?.fromX == null
-            ? p.disc
-            : {
-                ...p.disc,
-                x: p.disc.fromX + (p.disc.x - p.disc.fromX) * f,
-                y: p.disc.fromY + (p.disc.y - p.disc.fromY) * f,
-              },
-      })),
-    }
+  const live = socket && net
+  if (live) {
+    net.advance(t, elapsed, read, send)
+    if (page !== 'battle') return
   }
-  battlefield(scene, me, t, elapsed, view, user.motion, cue, focus)
+  seen = live ? net.scene() : g
+  battlefield(seen, me, t, elapsed, view, user.motion, cue, focus)
   const extra = g.round > regulation
   const alive = g.ps.filter((p) => p.alive).length
   const meAlive = g.ps[me].alive
@@ -1206,11 +1190,10 @@ function renderBattle(t, elapsed) {
       text('No survivors!', 640, 338, 48, gold)
       text('No point awarded', 640, 411, 26)
     }
+    const map = arenas[nextArena(g)]
     const next = champion
       ? 'Final standings'
-      : decide
-        ? 'Tiebreak'
-        : 'Round ' + (g.round + 1)
+      : (decide ? 'Tiebreak' : 'Round ' + (g.round + 1)) + '  •  ' + map
     text(next + ' in ' + Math.ceil(g.breakTime) + 's', 640, 494, 22)
   } else if (!paused && g.breakTime) {
     // Nothing covers the scene.
@@ -1280,7 +1263,7 @@ function renderBattle(t, elapsed) {
     text('MENU', 640, 196, 50)
     text('The match keeps going', 640, 246, 22, cyan, null)
   } else if (meAlive && !g.breakTime) {
-    const p = g.ps[me]
+    const p = (live && net.mine) || g.ps[me]
     document
       .querySelector('#dash')
       .style.setProperty('--ready', (1 - p.dash / dashTime) * 100 + '%')
@@ -1311,6 +1294,7 @@ function renderBattle(t, elapsed) {
 function draw(time) {
   // Ask for the next frame first, so one failed frame cannot stop the game.
   requestAnimationFrame(draw)
+  pace(time / 1000 - last)
   if (!beginFrame()) return
   const t = time / 1000,
     elapsed = Math.min(t - last || 0, 0.15)
@@ -1401,7 +1385,8 @@ function draw(time) {
     )
     text('Every alien plays the same', 1053, 391, 20, '#b8b2f5', null)
   } else if (page === 'arena') {
-    title('CHOOSE YOUR ARENA')
+    title('PICK THE FIRST ARENA')
+    text('Every round moves to another arena', 640, 529, 22, '#d6d2ff')
     arenas.forEach((a, i) => {
       const x = 60 + i * 295
       const accent = ['#22e4ff', '#ffb020', '#e48aff', '#55ffab'][i]
@@ -1440,6 +1425,7 @@ function draw(time) {
       oval(612 + i * 28, 566 - hop * 12, 7, 7, [cyan, pink, lime][i])
     }
   } else if (page === 'search') {
+    prepare(arena)
     const left = Math.max(0, queueEnd - time),
       count = room.players.filter(Boolean).length
     title('QUICK PLAY')
@@ -1493,6 +1479,7 @@ function draw(time) {
     box(340, 556, 600, 24, 12, '#0a0c30', '#5d58c4', 3)
     box(345, 561, Math.max(14, 590 * (1 - left / queueDuration)), 14, 7, lime)
   } else if (page === 'lobby') {
+    prepare(arena)
     text('Room code', 214, 73, 26, '#d6d2ff', navyColor, 5, 'left')
     ;[...code].forEach((letter, i) => {
       box(366 + i * 80, 38, 68, 70, 16, '#0a0c30', '#6c62d8', 3)

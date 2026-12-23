@@ -17,6 +17,7 @@ import {
   threat,
   strikes,
   safeRadius,
+  nextArena,
   roundLimit,
   closeTime,
 } from './game.js'
@@ -25,7 +26,8 @@ export let c = canvas.getContext('2d', { alpha: false })
 // Layout stays inside a 1280 × 720 safe area. On wider or taller screens the
 // canvas continues past it, so the scene reaches the edges of the display.
 export const bleed = { x: 0, y: 0 }
-let ratio = 1
+let ratio = 1,
+  quality = 1
 function resizeCanvas() {
   const stage = canvas.parentElement
   const unit = stage.clientWidth / 1280
@@ -39,7 +41,7 @@ function resizeCanvas() {
     width: width / 12.8 + '%',
     height: height / 7.2 + '%',
   })
-  ratio = clamp(unit * (window.devicePixelRatio || 1), 1, 1.5)
+  ratio = clamp(unit * (window.devicePixelRatio || 1), 1, 1.5) * quality
   const w = Math.round(width * ratio),
     h = Math.round(height * ratio)
   if (canvas.width !== w || canvas.height !== h) {
@@ -54,6 +56,33 @@ export function beginFrame() {
   return true
 }
 canvas.addEventListener('contextrestored', wipe)
+// Slow phones get a softer picture instead of an uneven one. If that does not
+// help, something else limits the speed and the sharp picture returns.
+let frames = 0,
+  watched = 0,
+  slow = 0,
+  before = 0,
+  settled = false
+export function pace(elapsed) {
+  if (settled || !(elapsed > 0 && elapsed < 0.12)) return
+  frames++
+  watched += elapsed
+  if (watched < 2) return
+  const mean = watched / frames
+  frames = watched = 0
+  if (before) {
+    settled = mean > before * 0.92
+    before = slow = 0
+    if (!settled) return
+    quality /= 0.8
+  } else {
+    slow = mean > 1 / 48 ? slow + 1 : 0
+    if (slow < 2 || quality < 0.7) return
+    before = mean
+    quality *= 0.8
+  }
+  resizeCanvas()
+}
 // Dim everything, including the area outside the layout.
 export function shade(color) {
   c.fillStyle = color
@@ -507,14 +536,22 @@ function buildLogo(x, y, s) {
       star(x, y, r, '#fff9ad')
   })
 }
+// Most of an arena is off screen. Skip what the camera cannot see.
+function inView(view, p, margin) {
+  if (!view) return true
+  const w = (640 + bleed.x) / view.zoom + margin,
+    h = (400 + bleed.y) / (view.zoom * tilt) + margin
+  return Math.abs(p.x - view.x) < w && Math.abs(p.y - view.y) < h
+}
 // Bake the unchanging deck once per arena. Moving hazards and characters
 // remain independent so the camera can track without repainting every tile.
-const decks = []
-onWipe(() => (decks.length = 0))
+const decks = [],
+  posts = []
+onWipe(() => (decks.length = posts.length = 0))
 // One deck uses about 13 MB. During a match only its own arena is needed.
-function keepDeck(arena) {
+function keepDeck(arena, next) {
   decks.forEach((deck, i) => {
-    if (i === arena) return
+    if (i === arena || i === next) return
     release(deck)
     delete decks[i]
   })
@@ -733,79 +770,99 @@ function bake(arena) {
   decks[arena] = deck
   return deck
 }
+// Paint an arena before the match needs it, while a still screen is up.
+export const prepare = (arena) => decks[arena] || bake(arena)
+// The solid part of a bumper is the same everywhere in one arena.
+function post(arena) {
+  const main = c,
+    el = layer(260, 344)
+  c = el.getContext('2d')
+  c.scale(2, 2)
+  c.translate(65, 94)
+  c.lineJoin = c.lineCap = 'round'
+  solid(arena)
+  c = main
+  return (posts[arena] = el)
+}
 function bumper(arena, b, t) {
   const col = neon[arena]
   at(b.x, b.y, b.r / 42, 0, () => {
-    if (arena === 1) {
+    c.drawImage(posts[arena] || post(arena), -65, -94, 130, 172)
+    if (arena === 2) {
+      const h = -32 + Math.sin(t * 2 + b.x) * 5
       poly(
-        [-42, 1, -34, -33, 4, -49, 35, -30, 43, 8, 25, 33, -11, 39, -31, 26],
-        lin(-44, 80, '#ffbf67', '#b25935', '#572038'),
-        '#ff9759',
+        [0, h - 34, 19, h, 0, h + 19, -19, h],
+        lin(h - 34, 54, white, col, '#6b1cdb'),
+        '#ffd2ff',
         2,
       )
-      poly([-42, 1, -34, -33, 4, -49, 16, -13], '#eca267')
-      poly([-42, 1, 16, -13, -11, 39], '#743449')
-      poly([4, -49, 16, -13, 35, -30], '#ffcf81')
-      poly([16, -13, 43, 8, -11, 39], '#ba5d43')
-    } else {
-      const hex = (y, r, f, s, w) => {
-        const pts = []
-        for (let i = 0; i < 8; i++)
-          pts.push(
-            Math.cos(((i + 0.5) * tau) / 8) * r,
-            y + Math.sin(((i + 0.5) * tau) / 8) * r,
-          )
-        poly(pts, f, s, w)
-      }
-      hex(3, 45, '#0d0e2b', navy, 4)
-      for (const lift of [0, -9, -18]) {
-        hex(
-          lift,
-          45,
-          lin(-57, 90, '#646da5', '#090e27', '#253265'),
-          lift === -9 ? col : '#6771ab',
-          2.5,
-        )
-      }
-      for (const d of [-1, 1]) stroke(d * 17, 19, d * 17, 39, navy, 4)
-      hex(-25, 45, lin(-70, 88, '#dbeaff', '#56649a', '#353e74'), '#c4dafa', 2)
-      hex(-25, 36, '#181744', navy, 3)
-      hex(-25, 30, lin(-54, 62, '#0d1535', '#283d71'), col, 2)
-      aura(0, -26, 51, col + '79')
-      if (arena === 2) {
-        const h = -32 + Math.sin(t * 2 + b.x) * 5
-        poly(
-          [0, h - 34, 19, h, 0, h + 19, -19, h],
-          lin(h - 34, 54, white, col, '#6b1cdb'),
-          '#ffd2ff',
-          2,
-        )
-        poly([0, h - 34, 0, h + 19, -19, h], '#5713bf88')
-        poly([0, h - 34, 0, h - 4, 19, h], '#ffeaff99')
-      } else if (arena === 3) {
-        oval(
-          0,
-          -27,
-          23,
-          22,
-          lin(-49, 44, '#ecfff8', '#0bb697', '#0a444b'),
-          col,
-          2,
-        )
-        oval(-6, -37, 8, 4, white)
-      } else {
-        for (const x of [-10, 0, 10]) stroke(x - 5, -18, x + 5, -33, col, 5)
-        for (let i = 0; i < 3; i++) {
-          const phase = t * 1.2 + (i * tau) / 3
-          c.beginPath()
-          c.arc(0, -25, 32, phase, phase + 0.51)
-          fill(null, white, 2)
-        }
+      poly([0, h - 34, 0, h + 19, -19, h], '#5713bf88')
+      poly([0, h - 34, 0, h - 4, 19, h], '#ffeaff99')
+    } else if (arena === 0) {
+      for (let i = 0; i < 3; i++) {
+        const phase = t * 1.2 + (i * tau) / 3
+        c.beginPath()
+        c.arc(0, -25, 32, phase, phase + 0.51)
+        fill(null, white, 2)
       }
     }
   })
 }
-export function floor(arena, t) {
+function solid(arena) {
+  const col = neon[arena]
+  if (arena === 1) {
+    poly(
+      [-42, 1, -34, -33, 4, -49, 35, -30, 43, 8, 25, 33, -11, 39, -31, 26],
+      lin(-44, 80, '#ffbf67', '#b25935', '#572038'),
+      '#ff9759',
+      2,
+    )
+    poly([-42, 1, -34, -33, 4, -49, 16, -13], '#eca267')
+    poly([-42, 1, 16, -13, -11, 39], '#743449')
+    poly([4, -49, 16, -13, 35, -30], '#ffcf81')
+    poly([16, -13, 43, 8, -11, 39], '#ba5d43')
+  } else {
+    const hex = (y, r, f, s, w) => {
+      const pts = []
+      for (let i = 0; i < 8; i++)
+        pts.push(
+          Math.cos(((i + 0.5) * tau) / 8) * r,
+          y + Math.sin(((i + 0.5) * tau) / 8) * r,
+        )
+      poly(pts, f, s, w)
+    }
+    hex(3, 45, '#0d0e2b', navy, 4)
+    for (const lift of [0, -9, -18]) {
+      hex(
+        lift,
+        45,
+        lin(-57, 90, '#646da5', '#090e27', '#253265'),
+        lift === -9 ? col : '#6771ab',
+        2.5,
+      )
+    }
+    for (const d of [-1, 1]) stroke(d * 17, 19, d * 17, 39, navy, 4)
+    hex(-25, 45, lin(-70, 88, '#dbeaff', '#56649a', '#353e74'), '#c4dafa', 2)
+    hex(-25, 36, '#181744', navy, 3)
+    hex(-25, 30, lin(-54, 62, '#0d1535', '#283d71'), col, 2)
+    aura(0, -26, 51, col + '79')
+    if (arena === 3) {
+      oval(
+        0,
+        -27,
+        23,
+        22,
+        lin(-49, 44, '#ecfff8', '#0bb697', '#0a444b'),
+        col,
+        2,
+      )
+      oval(-6, -37, 8, 4, white)
+    } else if (arena === 0) {
+      for (const x of [-10, 0, 10]) stroke(x - 5, -18, x + 5, -33, col, 5)
+    }
+  }
+}
+export function floor(arena, t, view) {
   const col = neon[arena]
   const s = arenaScale
   c.drawImage(
@@ -947,7 +1004,8 @@ export function floor(arena, t) {
     }
   }
   c.restore()
-  for (const b of cover[arena]) bumper(arena, b, t)
+  for (const b of cover[arena])
+    if (inView(view, b, b.r * 2)) bumper(arena, b, t)
 }
 const goldColor = '#ffbe29'
 
@@ -1191,7 +1249,10 @@ function warning(g, me, t) {
   })
 }
 export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
-  keepDeck(g.arena)
+  // Paint the next arena behind the round banner, where nobody notices.
+  const next = g.breakTime && g.champion < 0 ? nextArena(g) : g.arena
+  if (g.breakTime < 1.5) prepare(next)
+  keepDeck(g.arena, next)
   // The cut that ends a round is always in the picture.
   const hero = (motion && g.breakTime && view.last) || g.ps[focus] || g.ps[me]
   const factor = 1 - Math.exp(-elapsed * 8)
@@ -1204,9 +1265,10 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
   view.x += (hero.x * 0.8 * blend - view.x) * pan
   view.y += (hero.y * 0.82 * blend - view.y) * pan
   view.particles = view.particles.filter((e) => t - e.birth < e.duration)
-  for (const e of g.events) {
-    if (e.id <= view.seq) continue
-    view.seq = e.id
+  const fresh = g.events.filter((e) => e.id > view.seq)
+  if (fresh.length) view.seq = fresh.at(-1).id
+  // Local events come from the player's own controls.
+  for (const e of [...fresh, ...(g.local || [])]) {
     const col = colors[g.ps[e.by < 0 ? e.who : e.by].alien]
     if (e.type === 'throw') view.runners[e.who].cast = 1
     if (e.type === 'catch' && e.who === me) view.catchPulse = 1
@@ -1219,8 +1281,9 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
           r = view.runners[e.who]
         r.slice = slice({
           id: p.alien,
-          x: e.x,
-          y: e.y,
+          // Start from the place where the alien was last seen.
+          x: r.x ?? e.x,
+          y: r.y ?? e.y,
           angle: e.angle ?? Math.atan2(e.y - by.y, e.x - by.x),
           yaw: r.yaw,
           calm: !motion,
@@ -1250,7 +1313,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
   at(view.sx, view.sy, view.zoom, 0, () => {
     c.scale(1, tilt)
     c.translate(-view.x, -view.y)
-    floor(g.arena, Math.max(0, g.t))
+    floor(g.arena, Math.max(0, g.t), view)
     for (const { slice } of view.runners)
       if (slice) {
         playSlice(slice, elapsed)
@@ -1275,6 +1338,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       r.cast = Math.max(0, r.cast - elapsed * 3.6)
       r.score = Math.max(0, r.score - elapsed * 1.8)
       r.after = r.after.filter((a) => t - a.t < 0.21)
+      if (!inView(view, p, 170)) continue
       for (const ghost of r.after) {
         c.globalAlpha = 0.32 * (1 - (t - ghost.t) / 0.21)
         oval(ghost.x, ghost.y - 52, 37, 51, col, white, 2)

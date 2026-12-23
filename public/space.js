@@ -185,7 +185,7 @@ function rock(c, x, y, r, a) {
   facet([G, Q, F], '#19123b')
   c.restore()
 }
-let far, giant, moon, edge
+let far, giant, moon, edge, backdrop
 // The seed restarts so a repainted sky looks the same as before.
 function paint() {
   seed = start
@@ -194,21 +194,33 @@ function paint() {
   moon = planet(true)
   edge = horizon()
 }
-onWipe(() => (far = null))
+onWipe(() => (far = backdrop = null))
 document.addEventListener(
   'visibilitychange',
   () => document.hidden || verify(far),
 )
 window.addEventListener('pageshow', () => verify(far))
+// During a match the arena covers most of the sky, so use one still picture.
+function battleSky() {
+  const still = layer(1440, 840)
+  still.translate(80, 60)
+  universe(still, 0, null, false, false)
+  still.fillStyle = '#05072b38'
+  still.fillRect(-80, -60, 1440, 840)
+  return still.canvas
+}
 export function universe(c, t, view, home, full) {
-  const x = view?.x || 0,
-    y = view?.y || 0,
-    k = full ? t : 0
+  if (view) {
+    backdrop ||= battleSky()
+    c.drawImage(backdrop, -80 - view.x * 0.045, -60 - view.y * 0.045)
+    return
+  }
+  const k = full ? t : 0
   if (!far) paint()
-  c.drawImage(far, -80 - x * 0.024, -60 - y * 0.024)
+  c.drawImage(far, -80, -60)
   function orbit(img, xx, yy, s, a) {
     c.save()
-    c.translate(xx - x * 0.082, yy - y * 0.086)
+    c.translate(xx, yy)
     c.rotate(a)
     c.scale(s, s)
     c.drawImage(img, -360, -220)
@@ -222,9 +234,9 @@ export function universe(c, t, view, home, full) {
     -0.38,
   )
   orbit(moon, 1156, 175 + Math.sin(k * 0.48) * 6, 0.47, 0.43)
-  c.drawImage(edge, -80 - x * 0.055, 263 - y * 0.065)
+  c.drawImage(edge, -80, 263)
   if (!home) {
-    c.fillStyle = view ? '#05072b51' : '#07092d6b'
+    c.fillStyle = '#07092d6b'
     c.fillRect(-400, -300, 2080, 1320)
   }
   for (const [u, v, r] of [
@@ -238,20 +250,14 @@ export function universe(c, t, view, home, full) {
     [240, 113, 10],
     [78, 660, 16],
   ]) {
-    rock(
-      c,
-      u - x * r * 0.003,
-      v - y * r * 0.003 + Math.sin(k * 0.6 + u) * 9,
-      r,
-      u + k * 0.062,
-    )
+    rock(c, u, v + Math.sin(k * 0.6 + u) * 9, r, u + k * 0.062)
   }
   c.lineCap = 'round'
   c.lineJoin = 'round'
   if (!full) return
   for (let i = 0; i < 32; i++) {
-    const xx = ((i * 313 + 124) % 1280) - x * 0.033,
-      yy = ((i * 237 + 78) % 720) - y * 0.033,
+    const xx = (i * 313 + 124) % 1280,
+      yy = (i * 237 + 78) % 720,
       r = 3 + 2.6 * Math.sin(k * 1.8 + i)
     ellipse(c, xx, yy, r, 0.8, '#bce9ffaf')
     ellipse(c, xx, yy, 0.8, 1.3 * r, '#ffffffab')

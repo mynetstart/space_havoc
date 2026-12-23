@@ -7,6 +7,7 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 ## Format perlawanan
 
 - Setiap pemain ada satu nyawa setiap pusingan. Cakera yang mengenai sasaran tanpa perlindungan menyingkirkannya sehingga pusingan seterusnya. Cakera membelah alien mengikut arah lontaran, dan kamera menunggu sebentar sebelum bertukar. Pemain yang tersingkir boleh menonton dan menggunakan Next atau Space untuk menukar kamera.
+- Setiap pusingan berlangsung di arena yang berbeza. Arena pilihan hos atau pelayan digunakan dahulu, kemudian baki arena mengikut giliran rawak. Skrin tamat pusingan menunjukkan arena seterusnya.
 - Pemain terakhir yang bertahan mendapat satu mata. KO direkodkan berasingan. Jika semua pemain terakhir tersingkir serentak, tiada mata diberikan.
 - Tiga pusingan dimainkan sepenuhnya. Jika mata tertinggi seri, hanya pemain yang berkongsi kedudukan pertama masuk ke pusingan tambahan. Pusingan tambahan diulang sehingga ada seorang pemenang.
 - Setiap pusingan biasa berlangsung sehingga 50 saat. Pusingan tambahan berlangsung sehingga 36 saat. Dalam 22 saat terakhir, ikut bulatan pada radar dan kekal di dalam zon selamat yang semakin kecil. Keluar dari bulatan menyebabkan penyingkiran.
@@ -95,7 +96,9 @@ Profil rakan terikat pada kuki pelayar selama setahun. Memadam kuki, menggunakan
 
 ## Multiplayer
 
-Cloudflare Worker menghidangkan fail statik dari `public/` dan menghalakan WebSocket `/room/:code` ke satu Durable Object bagi setiap kod bilik. Sambungan `/quick` menggunakan satu penyelaras yang merujuk pemain ke bilik awam terbuka. Setiap perlawanan berjalan dalam Durable Object berasingan. Jika bilik sudah bermula, penyelaras memilih bilik seterusnya. Tiada hos untuk mod awam. Pelayan menjalankan simulasi 30 kali sesaat dan menghantar keadaan permainan kira-kira 15 kali sesaat. Klien menghantar input. Kedudukan, perlanggaran, kiraan masa dan mata dikira oleh pelayan.
+Cloudflare Worker menghidangkan fail statik dari `public/` dan menghalakan WebSocket `/room/:code` ke satu Durable Object bagi setiap kod bilik. Sambungan `/quick` menggunakan satu penyelaras yang merujuk pemain ke bilik awam terbuka. Setiap perlawanan berjalan dalam Durable Object berasingan. Jika bilik sudah bermula, penyelaras memilih bilik seterusnya. Tiada hos untuk mod awam. Pelayan menjalankan simulasi dan menghantar keadaan permainan 30 kali sesaat. Klien menghantar input. Kedudukan, perlanggaran, kiraan masa dan mata dikira oleh pelayan.
+
+`public/net.js` menyembunyikan kelewatan sambungan. Klien menjalankan `walk()` dan `launch()` daripada `public/game.js` untuk watak sendiri sebaik sahaja kawalan ditekan, kemudian membetulkannya mengikut keadaan daripada pelayan. Lawan dipaparkan sedikit lewat supaya gerakan mereka sekata walaupun paket tiba tidak sekata. Tukar `protocol` apabila format mesej berubah. Tab lama kemudian diminta memuat semula halaman.
 
 Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimpan kod, ringkasan kriptografi kuki sesi, nama, pilihan alien, permintaan dan hubungan rakan. Kuki HttpOnly dikeluarkan oleh `POST /friends/session`. Status dalam talian dikira daripada sambungan WebSocket aktif. Jemputan dihantar melalui bilik peribadi yang mengesahkan keahlian pengirim, kemudian pelayan menyemak hubungan dan status penerima.
 

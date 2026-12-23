@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
+import { protocol } from '../public/net.js'
 
 const origin = new URL(process.argv[2] || 'http://127.0.0.1:8787').origin
 const sockets = []
@@ -98,7 +99,10 @@ try {
   duplicate.close()
   await until(() => a.find(b)?.status === 'Offline', 'last connection closed')
   const room = crypto.randomUUID().slice(0, 6).toUpperCase()
-  const r = await open('/room/' + room + '?create=1&arena=2', aKey)
+  const r = await open(
+    '/room/' + room + '?create=1&arena=2&v=' + protocol,
+    aKey,
+  )
   await until(() => r.room, 'room created')
   a.status('In lobby')
   r.s('invite', b.id)
@@ -145,7 +149,7 @@ try {
   assert.equal(z.invite.arena, 2)
   assert.equal(z.invite.ttl, 45000)
   assert.equal(z.invite.from, a.id)
-  const guest = await open('/room/' + z.invite.code, bKey)
+  const guest = await open('/room/' + z.invite.code + '?v=' + protocol, bKey)
   await until(
     () => guest.room && r.room.players.filter(Boolean).length === 2,
     'join',

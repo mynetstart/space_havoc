@@ -16,7 +16,7 @@ export const colors = [
 ]
 export const dt = 1 / 30
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))
-const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
+export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y)
 export const arenaScale = 1.8
 export const bounds = { x: 998, y: 598 }
 export const regulation = 3
@@ -133,13 +133,30 @@ export function game(arena, players) {
       kos: 0,
     }
   })
-  const g = { ps, arena, round: 0, sequence: 0, over: false, champion: -1 }
+  // Every round moves on. A tiebreak uses the last arena, then they repeat.
+  const rest = arenas.map((_, i) => i).filter((i) => i !== arena)
+  for (let i = rest.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[rest[i], rest[j]] = [rest[j], rest[i]]
+  }
+  const maps = [arena, ...rest]
+  const g = {
+    ps,
+    arena,
+    maps,
+    round: 0,
+    sequence: 0,
+    over: false,
+    champion: -1,
+  }
   startRound(g)
   return g
 }
 
+export const nextArena = (g) => g.maps[g.round % g.maps.length]
 const randomKind = () => kinds[Math.floor(Math.random() * kinds.length)]
 function startRound(g) {
+  g.arena = nextArena(g)
   g.round++
   g.t = -2.5
   g.events = []
@@ -316,7 +333,7 @@ function bot(g, p, i) {
     angle: shot && throwAngle(p, shot, 0.5) + (Math.random() - 0.5) * 0.7,
   }
 }
-function fly(g, p, hits) {
+export function fly(g, p, hits) {
   const d = p.disc
   const range = reach(d.mega)
   d.age += dt
@@ -380,10 +397,87 @@ function clash(g) {
         o.disc.age = Math.max(o.disc.age, reach(o.disc.mega))
     }
 }
+// Everything that moves a fighter in one tick. Clients run the same code ahead
+// of the server, so that the controls respond at once.
+export function walk(g, p, u) {
+  const h = hazard(g.arena, g.t)
+  for (const k of [
+    'shield',
+    'stun',
+    'cool',
+    'boost',
+    'dash',
+    'power',
+    'mega',
+    'emote',
+  ])
+    p[k] = Math.max(0, p[k] - dt)
+  const size = Math.hypot(u.x, u.y)
+  const from = { x: p.x, y: p.y }
+  if (!p.boost && size > 0.08) {
+    p.dx = u.x / size
+    p.dy = u.y / size
+  }
+  if (u.dash && !p.dash && !p.stun) {
+    p.dash = dashTime
+    p.dodged = false
+    p.boost = 0.17
+    event(g, 'dash', p)
+  }
+  if (u.emote && !p.emote) p.emote = 2
+  u.dash = u.emote = false
+  const speed = p.stun
+    ? 0
+    : p.boost
+      ? 976
+      : (p.power ? 395 : 300) * Math.min(1, size)
+  p.x += p.dx * speed * dt
+  p.y += p.dy * speed * dt
+  if (g.arena === 2 || (g.arena === 3 && h.active)) {
+    const r = dist(p, h)
+    const pull =
+      g.arena === 2 ? Math.max(0, 220 - r * 0.42) : r < h.r + 37 ? 126 : 0
+    p.x += ((h.x - p.x) * pull * dt) / (r || 1)
+    p.y += ((h.y - p.y) * pull * dt) / (r || 1)
+  }
+  const danger =
+    g.arena === 0
+      ? Math.abs(p.x * Math.sin(h.angle) - p.y * Math.cos(h.angle)) < 12
+      : strikes(g.arena, h).some((k) => dist(p, k) < k.r)
+  if (h.active && danger && !p.boost && !p.shield) {
+    event(g, 'stun', p)
+    p.stun = 0.38
+    p.shield = 1.12
+    if (g.arena === 2) {
+      // Push away from the vortex without respawning the fighter.
+      const a = Math.atan2(p.y, p.x)
+      p.x = 231 * Math.cos(a)
+      p.y = 231 * Math.sin(a)
+    }
+  }
+  for (const other of g.ps)
+    if (other.alive && other !== p && !p.boost && !other.boost)
+      separate(p, other, 53)
+  for (const b of cover[g.arena]) separate(p, b, b.r + 25)
+  p.x = clamp(p.x, -bounds.x, bounds.x)
+  p.y = clamp(p.y, -bounds.y, bounds.y)
+  // Used to lead moving targets. A dash is too short to extrapolate.
+  p.vx = p.boost ? 0 : clamp((p.x - from.x) / dt, -400, 400)
+  p.vy = p.boost ? 0 : clamp((p.y - from.y) / dt, -400, 400)
+}
+export function launch(g, p, u) {
+  if (!u.fire || p.cool || p.disc || p.stun) return
+  const q = lockOn(g, p) || nearest(g, p)
+  const angle = u.angle ?? (q ? throwAngle(p, q, 0.6) : Math.atan2(p.dy, p.dx))
+  p.disc = { x: p.x, y: p.y, age: 0, angle }
+  if (p.mega) p.disc.mega = true
+  event(g, 'throw', p)
+}
 export function step(g, inputs) {
   if (g.over) return
   if (g.breakTime > 0) {
-    g.breakTime = Math.max(0, g.breakTime - dt)
+    // Clients receive rounded numbers, so a tiny rest must not remain.
+    g.breakTime = g.breakTime > dt * 1.01 ? g.breakTime - dt : 0
     if (!g.breakTime) {
       if (g.champion >= 0) g.over = true
       else startRound(g)
@@ -392,10 +486,13 @@ export function step(g, inputs) {
   }
   g.t += dt
   g.events = g.events.filter((e) => g.t - e.t < 0.25)
-  if (g.t < 0) return
+  if (g.t < 0) {
+    // A dash during the countdown does not wait for the start.
+    for (const u of inputs) if (u) u.dash = u.emote = false
+    return
+  }
   const hits = new Map()
   const radius = safeRadius(g)
-  const h = hazard(g.arena, g.t)
   g.pickups = g.pickups.filter((k) => dist(k, g.center) <= radius)
   if (g.pickups.length < 3 && g.t > g.next) {
     const free = spots.filter(
@@ -412,69 +509,7 @@ export function step(g, inputs) {
   for (const [i, p] of g.ps.entries()) {
     if (!p.alive) continue
     const u = p.bot ? bot(g, p, i) : inputs[i] || empty()
-    for (const k of [
-      'shield',
-      'stun',
-      'cool',
-      'boost',
-      'dash',
-      'power',
-      'mega',
-      'emote',
-    ])
-      p[k] = Math.max(0, p[k] - dt)
-    const size = Math.hypot(u.x, u.y)
-    const from = { x: p.x, y: p.y }
-    if (!p.boost && size > 0.08) {
-      p.dx = u.x / size
-      p.dy = u.y / size
-    }
-    if (u.dash && !p.dash && !p.stun) {
-      p.dash = dashTime
-      p.dodged = false
-      p.boost = 0.17
-      event(g, 'dash', p)
-    }
-    if (u.emote && !p.emote) p.emote = 2
-    u.dash = u.emote = false
-    const speed = p.stun
-      ? 0
-      : p.boost
-        ? 976
-        : (p.power ? 395 : 300) * Math.min(1, size)
-    p.x += p.dx * speed * dt
-    p.y += p.dy * speed * dt
-    if (g.arena === 2 || (g.arena === 3 && h.active)) {
-      const r = dist(p, h)
-      const pull =
-        g.arena === 2 ? Math.max(0, 220 - r * 0.42) : r < h.r + 37 ? 126 : 0
-      p.x += ((h.x - p.x) * pull * dt) / (r || 1)
-      p.y += ((h.y - p.y) * pull * dt) / (r || 1)
-    }
-    const danger =
-      g.arena === 0
-        ? Math.abs(p.x * Math.sin(h.angle) - p.y * Math.cos(h.angle)) < 12
-        : strikes(g.arena, h).some((k) => dist(p, k) < k.r)
-    if (h.active && danger && !p.boost && !p.shield) {
-      event(g, 'stun', p)
-      p.stun = 0.38
-      p.shield = 1.12
-      if (g.arena === 2) {
-        // Push away from the vortex without respawning the fighter.
-        const a = Math.atan2(p.y, p.x)
-        p.x = 231 * Math.cos(a)
-        p.y = 231 * Math.sin(a)
-      }
-    }
-    for (const other of g.ps)
-      if (other.alive && other !== p && !p.boost && !other.boost)
-        separate(p, other, 53)
-    for (const b of cover[g.arena]) separate(p, b, b.r + 25)
-    p.x = clamp(p.x, -bounds.x, bounds.x)
-    p.y = clamp(p.y, -bounds.y, bounds.y)
-    // Used to lead moving targets. A dash is too short to extrapolate.
-    p.vx = p.boost ? 0 : clamp((p.x - from.x) / dt, -400, 400)
-    p.vy = p.boost ? 0 : clamp((p.y - from.y) / dt, -400, 400)
+    walk(g, p, u)
     const got = g.pickups.find((k) => dist(k, p) < 45)
     if (got) {
       if (got.kind === 'guard') p.guard = 1
@@ -483,14 +518,7 @@ export function step(g, inputs) {
       event(g, 'power', p, p, -1, got.kind)
       g.pickups = g.pickups.filter((k) => k !== got)
     }
-    if (u.fire && !p.cool && !p.disc && !p.stun) {
-      const q = lockOn(g, p) || nearest(g, p)
-      const angle =
-        u.angle ?? (q ? throwAngle(p, q, 0.6) : Math.atan2(p.dy, p.dx))
-      p.disc = { x: p.x, y: p.y, age: 0, angle }
-      if (p.mega) p.disc.mega = true
-      event(g, 'throw', p)
-    }
+    launch(g, p, u)
     if (dist(p, g.center) > radius || radius === 0) hits.set(p, { by: -1 })
   }
   // Resolve the full simulation tick together. Opponents can knock each
