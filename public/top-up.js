@@ -1,3 +1,5 @@
+import { tr } from './ui-copy.js'
+import { panel } from './ui-art.js'
 import { c, at, text, textWidth, box, oval, star, coin, gem } from './art.js'
 import { shopCard } from './disc-shop.js'
 import { amount } from './discs.js'
@@ -12,7 +14,9 @@ const place = (i) => shelf(i, 118)
 // The card with the code field, next to the packs.
 const card = () => ({ x: 49 - side.left, w: 416 + side.left * 0.5 })
 const label = (pack) =>
-  pack.coins ? amount(pack.coins) + ' coins' : amount(pack.gems) + ' diamonds'
+  pack.coins
+    ? amount(pack.coins) + ' ' + tr('coins')
+    : amount(pack.gems) + ' ' + tr('diamonds')
 // Positions from back to front, one list for each pack size.
 const piles = [
   [
@@ -91,11 +95,15 @@ export function createTopUp({
   async function send() {
     if (busy) return
     const code = cleanCode(input.value)
-    if (!isCode(code)) return toast('Enter the 12-character code')
+    if (!isCode(code)) {
+      input.setAttribute('aria-invalid', 'true')
+      input.focus()
+      return toast(tr('Enter the 12-character code'))
+    }
     input.blur()
     busy = true
     submit.disabled = true
-    submit.textContent = 'Checking'
+    submit.textContent = tr('Checking')
     let message,
       success = false
     try {
@@ -106,10 +114,19 @@ export function createTopUp({
         won = { coins, gems }
         wonAt = performance.now()
         message =
-          '+' + amount(coins) + ' coins and +' + amount(gems) + ' diamonds'
+          '+' +
+          amount(coins) +
+          ' ' +
+          tr('coins') +
+          ' ' +
+          tr('and') +
+          ' +' +
+          amount(gems) +
+          ' ' +
+          tr('diamonds')
       }
     } catch {
-      message = 'No connection. Try the code again'
+      message = tr('No connection. Try the code again')
     }
     busy = false
     reload(message, success)
@@ -117,23 +134,23 @@ export function createTopUp({
   function controls() {
     cards = packs.map((pack, i) =>
       tile(
-        label(pack) + ' for ' + ringgit(pack.price),
+        label(pack) + ' ' + tr('for') + ' ' + ringgit(pack.price),
         ...place(i),
         false,
-        () => toast('Buying with RM opens soon'),
+        () => toast(tr('Buying with RM opens soon')),
       ),
     )
     const { x, w } = card()
-    input = field('', 'Redeem code', x + 30, 404, w - 60, 20)
+    input = field('', tr('Redeem code'), x + 30, 404, w - 60, 20)
     input.className = 'redeem-input'
     input.spellcheck = false
     input.onkeydown = (e) => {
       if (e.key === 'Enter') send()
     }
-    submit = button('Redeem', x + 30, 506, w - 60, 88, send, 'lime', 38)
+    submit = button(tr('Redeem'), x + 30, 506, w - 60, 88, send, 'lime', 38)
     if (busy) {
       submit.disabled = true
-      submit.textContent = 'Checking'
+      submit.textContent = tr('Checking')
     }
   }
   function gift(t, mid) {
@@ -173,8 +190,7 @@ export function createTopUp({
   function draw(t) {
     const { x: left, w: wide } = card(),
       mid = left + wide / 2
-    box(left, 125, wide, 562, 38, '#07061f')
-    box(left, 118, wide, 562, 38, '#1a1450f5', '#5d58c4', 3)
+    panel(left, 118, wide, 562, gold)
     gift(t, mid)
     if (won) {
       const parts = [
@@ -188,12 +204,12 @@ export function createTopUp({
         text(value, x + 34, 342, 32, color, '#0b0930', 5, 'left')
         x += widths[i] + 26
       })
-      text('Added to your balance', mid, 379, 22, soft, null)
+      text(tr('Added to your balance'), mid, 379, 22, soft, null)
     } else {
-      text('Redeem code', mid, 337, 38)
-      text('Got a code? Enter it here', mid, 379, 22, soft, null)
+      text(tr('Redeem code'), mid, 337, 38)
+      text(tr('Got a code? Enter it here'), mid, 379, 22, soft, null)
     }
-    text('Each code works once per player', mid, 640, 22, soft, null)
+    text(tr('Each code works once per player'), mid, 640, 22, soft, null)
     packs.forEach((pack, i) => {
       const size = i % 3
       const draw = pack.coins ? coin : gem
@@ -210,13 +226,13 @@ export function createTopUp({
           piles[size].forEach(([dx, dy]) =>
             draw(cx + dx, cy + dy + 2, size ? 1.55 : 1.9),
           ),
-        { time: t, seed: i, badge: pack.best && 'BEST' },
+        { time: t, seed: i, badge: pack.best && tr('BEST') },
       )
     })
     const [x, , w] = place(1)
-    text('Buying with RM opens soon', x + w / 2, 596, 30, gold)
+    text(tr('Buying with RM opens soon'), x + w / 2, 596, 30, gold)
     text(
-      'Until then, win matches or redeem a code',
+      tr('Until then, win matches or redeem a code'),
       x + w / 2,
       638,
       23,

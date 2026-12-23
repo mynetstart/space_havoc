@@ -1,3 +1,5 @@
+import { tr } from './ui-copy.js'
+import { panel as frame, title, stageLights } from './ui-art.js'
 import {
   c,
   alien,
@@ -22,7 +24,7 @@ const availability = ['Online', 'In lobby', 'Playing', 'Offline']
 const color = [lime, cyan, gold, '#aba8db']
 const pretty = (id) => id.slice(0, 4) + ' ' + id.slice(4)
 const onList = (page) => page === 'mode' || page === 'invite'
-const socialCode = 'Friend code'
+const socialCode = () => tr('Friend code')
 
 // The player's own card is on the left and the list fills the rest.
 const own = () => 49 - side.left
@@ -77,11 +79,11 @@ export function createFriends({
   let hide
   function message(label) {
     clearTimeout(hide)
-    feedback.textContent = label
+    feedback.textContent = tr(label)
     hide = setTimeout(() => (feedback.textContent = ''), 2450)
   }
   function send(type, to) {
-    if (!ready()) return message('Reconnecting to friends…')
+    if (!ready()) return message(tr('Reconnecting to friends…'))
     ws.send(JSON.stringify({ type, to }))
   }
   function profile() {
@@ -119,10 +121,11 @@ export function createFriends({
         const asked = contacts.find(
           (p) => p.kind === 'received' && !old.some((q) => q.id === p.id),
         )
-        if (added) message(added.name + ' accepted your request')
+        if (added)
+          message(tr('{name} accepted your request', { name: added.name }))
         if (asked) {
           beep(720, 0.18)
-          message('Friend request from ' + asked.name)
+          message(tr('Friend request from {name}', { name: asked.name }))
         }
       }
       if (requests && contacts.every((p) => p.kind === 'friend'))
@@ -220,10 +223,11 @@ export function createFriends({
     if (!m) return
     const banner = document.createElement('div')
     banner.id = 'invitation'
+    banner.setAttribute('aria-live', 'polite')
     banner.setAttribute('role', 'region')
-    banner.setAttribute('aria-label', 'Room invitation')
+    banner.setAttribute('aria-label', tr('Room invitation'))
     const label = document.createElement('div')
-    label.textContent = m.name + ' invited you'
+    label.textContent = tr('{name} invited you', { name: m.name })
     const details = document.createElement('span')
     details.textContent = arenas[m.arena]
     label.append(details)
@@ -234,7 +238,7 @@ export function createFriends({
     for (const action of ['Join', 'Decline']) {
       const b = document.createElement('button')
       if (action === 'Join') b.className = 'lime'
-      b.textContent = action
+      b.textContent = tr(action)
       b.onclick = () => {
         beep()
         pending.shift()
@@ -267,20 +271,32 @@ export function createFriends({
     if (!onList(page)) return
     if (page === 'invite') {
       back(toLobby)
-      button('Back to room', own() + 29, 566, 338, 92, toLobby, 'aqua', 36)
+      button(tr('Back to room'), own() + 29, 566, 338, 92, toLobby, 'aqua', 36)
     } else {
       const x = own() + 29
-      button('Create Room', x, 464, 338, 92, () => openRoom(false), 'lime', 38)
-      button('Join Room', x, 570, 338, 88, () => openRoom(true), '', 36)
+      button(
+        tr('Create Room'),
+        x,
+        464,
+        338,
+        92,
+        () => openRoom(false),
+        'lime',
+        38,
+      )
+      button(tr('Join Room'), x, 570, 338, 88, () => openRoom(true), '', 36)
     }
     const { x, w, end } = panel()
-    input = field('', socialCode, x + 32, 577, w - 372, 12)
+    input = field('', socialCode(), x + 32, 577, w - 372, 12)
     input.className = 'friend-input'
     input.spellcheck = false
     const submit = () => {
       const id = input.value.toUpperCase().replace(/[\s-]/g, '')
-      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(id))
-        return message('Enter an 8-character friend code')
+      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(id)) {
+        input.setAttribute('aria-invalid', 'true')
+        input.focus()
+        return message(tr('Enter an 8-character friend code'))
+      }
       input.blur()
       send('add', id)
     }
@@ -288,14 +304,14 @@ export function createFriends({
       if (e.key === 'Enter') submit()
     }
     const add = button(
-      'Add friend',
+      tr('Add friend'),
       end - 320,
       577,
       288,
       86,
       submit,
       'aqua',
-      34,
+      30,
     )
     icon(add, 'plus')
     refresh()
@@ -304,8 +320,9 @@ export function createFriends({
     if (m.message) return message(m.message)
     invited.set(m.to, Date.now() + 15000)
     message(
-      'Invite sent to ' +
-        (contacts.find((p) => p.id === m.to)?.name || 'friend'),
+      tr('Invite sent to {name}', {
+        name: contacts.find((p) => p.id === m.to)?.name || tr('friend'),
+      }),
     )
     refresh()
     setTimeout(refresh, 15100)
@@ -320,24 +337,24 @@ export function createFriends({
       return b
     }
     const copy = control(
-      ready() ? pretty(self) : 'Connecting…',
+      ready() ? pretty(self) : tr('Connecting…'),
       own() + 29,
       358,
       338,
       86,
       async () => {
-        if (!ready()) return message('Reconnecting to friends…')
+        if (!ready()) return message(tr('Reconnecting to friends…'))
         try {
           await navigator.clipboard.writeText(self)
-          message('Friend code copied')
+          message(tr('Friend code copied'))
         } catch {
-          message('Your code is ' + pretty(self))
+          message(tr('Your code is') + ' ' + pretty(self))
         }
       },
       'friend-copy',
       ready() ? 36 : 26,
     )
-    copy.setAttribute('aria-label', 'Copy friend code')
+    copy.setAttribute('aria-label', tr('Copy friend code'))
     if (ready()) {
       icon(copy, 'copy')
       copy.append(copy.firstChild)
@@ -361,30 +378,30 @@ export function createFriends({
     }
     const { x, end } = panel()
     control(
-      'Friends  ' + friends.length,
+      tr('Friends') + '  ' + friends.length,
       x + 32,
       127,
       226,
       84,
       () => change(false),
-      requests ? '' : 'aqua',
+      requests ? 'segment' : 'segment aqua',
       30,
     )
     control(
-      'Requests  ' + others.length,
+      tr('Requests') + '  ' + others.length,
       x + 270,
       127,
       244,
       84,
       () => change(true),
-      requests ? 'aqua' : '',
+      requests ? 'segment aqua' : 'segment',
       30,
     )
     if (list.length > 3) {
       for (const [i, dir] of [-1, 1].entries()) {
         const b = iconButton(
           dir < 0 ? 'previous' : 'next',
-          dir < 0 ? 'Previous page' : 'Next page',
+          dir < 0 ? tr('Previous page') : tr('Next page'),
           end - 212 + i * 92,
           127,
           84,
@@ -404,7 +421,7 @@ export function createFriends({
       const y = row(i) - 42
       if (p.kind === 'received') {
         control(
-          'Accept',
+          tr('Accept'),
           end - 351,
           y,
           158,
@@ -414,7 +431,7 @@ export function createFriends({
           31,
         )
         control(
-          'Decline',
+          tr('Decline'),
           end - 185,
           y,
           146,
@@ -425,7 +442,7 @@ export function createFriends({
         )
       } else if (p.kind === 'sent') {
         control(
-          'Cancel',
+          tr('Cancel'),
           end - 229,
           y,
           190,
@@ -436,7 +453,7 @@ export function createFriends({
         )
       } else if (confirmId === p.id) {
         control(
-          'Remove',
+          tr('Remove'),
           end - 351,
           y,
           168,
@@ -449,7 +466,7 @@ export function createFriends({
           30,
         )
         control(
-          'Keep',
+          tr('Keep'),
           end - 175,
           y,
           136,
@@ -465,7 +482,7 @@ export function createFriends({
         if (p.status === 'Online') {
           const waiting = invited.get(p.id) > Date.now()
           const btn = control(
-            waiting ? 'Sent' : 'Invite',
+            waiting ? tr('Sent') : tr('Invite'),
             end - 317,
             y,
             182,
@@ -478,7 +495,7 @@ export function createFriends({
         }
         iconButton(
           'close',
-          'Remove ' + p.name,
+          tr('Remove') + ' ' + p.name,
           end - 123,
           y,
           84,
@@ -494,14 +511,13 @@ export function createFriends({
     })
   }
   function draw(t, wave, roomCode) {
-    const heading = page === 'invite' ? 'INVITE FRIENDS' : 'FRIENDS'
-    text(heading, 640, 63, 54, '#6a4fd6', '#150d41', 12)
-    text(heading, 640, 57, 54, '#fff', '#2a1a68', 7)
+    const heading = page === 'invite' ? tr('INVITE FRIENDS') : tr('FRIENDS')
+    title(heading)
     const net = ready() ? lime : gold
     const online = contacts.filter(
       (p) => p.kind === 'friend' && p.status !== 'Offline',
     ).length
-    const label = ready() ? online + ' online' : 'Connecting'
+    const label = ready() ? online + ' ' + tr('online') : tr('Connecting')
     const { x: left, w: wide, end } = panel(),
       card = own(),
       me = card + 198,
@@ -510,16 +526,16 @@ export function createFriends({
     box(end - w, 28, w, 54, 27, '#0b0d33e6', '#5d58c4', 3)
     oval(end - w + 26, 55, 7, 7, net)
     text(label, end - w + 43, 56, 23, net, null, 0, 'left')
-    box(card, 118, 396, 575, 38, '#07061f')
-    box(left, 118, wide, 575, 38, '#07061f')
-    box(card, 111, 396, 575, 38, '#1a1450f5', '#5d58c4', 3)
-    box(left, 111, wide, 575, 38, '#1a1450f5', '#5d58c4', 3)
+    frame(card, 111, 396, 575, colors[user.alien])
+    frame(left, 111, wide, 575, cyan)
+    stageLights(me, 198, colors[user.alien], user.motion ? t : 0, 0.48)
+    box(left + 32, 551, wide - 64, 2, 1, '#455787')
     podium(me, 248, 0.2, colors[user.alien])
-    alien(user.alien, me, 181 + wave * 0.5, 0.66, 0.6, t)
+    alien(user.alien, me, 190 + wave * 0.4, 0.61, 0.6, t)
     text(playerName(), me, 299, fit(playerName(), 32, 340), colors[user.alien])
-    text('Your friend code', me, 337, 23, '#c9c4ff', null)
+    text(tr('Your friend code'), me, 337, 23, '#c9c4ff', null)
     if (page === 'invite') {
-      text('Room code', me, 482, 23, '#c9c4ff', null)
+      text(tr('Room code'), me, 482, 23, '#c9c4ff', null)
       text(roomCode, me, 521, 42, lime)
     }
     if (!visible.length) {
@@ -538,10 +554,10 @@ export function createFriends({
       disc(mid + 3, 316 + wave, 0.51, 0, t)
       text(
         !ready()
-          ? 'Connecting…'
+          ? tr('Connecting…')
           : requests
-            ? 'No requests yet'
-            : 'Play together',
+            ? tr('No requests yet')
+            : tr('Play together'),
         mid,
         434,
         38,
@@ -549,11 +565,11 @@ export function createFriends({
       text(
         !ready()
           ? attempts > 1
-            ? 'Check your connection and allow cookies'
-            : 'Checking your connection'
+            ? tr('Check your connection and allow cookies')
+            : tr('Checking your connection')
           : requests
-            ? 'New requests will appear here'
-            : 'Enter a friend code below to get started',
+            ? tr('New requests will appear here')
+            : tr('Enter a friend code below to get started'),
         mid,
         482,
         24,
@@ -568,7 +584,7 @@ export function createFriends({
           : p.kind === 'received'
             ? pink
             : gold
-      box(left + 32, y - 49, wide - 64, 98, 26, '#2a2270', '#453f96', 2.5)
+      box(left + 32, y - 49, wide - 64, 98, 26, '#0a1337dd', '#34467b', 2.5)
       oval(left + 88, y, 37, 37, '#0c133c', colors[p.alien], 3)
       alien(p.alien, left + 88, y + 5, 0.46, 0, t, true)
       text(
@@ -583,33 +599,35 @@ export function createFriends({
       )
       const detail =
         confirmId === p.id
-          ? 'Remove this friend?'
+          ? tr('Remove this friend?')
           : p.kind === 'friend'
             ? p.status
             : p.kind === 'received'
-              ? 'Wants to be friends'
-              : 'Request sent'
+              ? tr('Wants to be friends')
+              : tr('Request sent')
       oval(left + 152, y + 20, 6, 6, tint)
-      text(detail, left + 166, y + 21, 23, tint, null, 0, 'left')
+      text(
+        tr(detail),
+        left + 166,
+        y + 21,
+        fit(tr(detail), 23, wide - 526),
+        tint,
+        null,
+        0,
+        'left',
+      )
     })
-    // Open places keep a short list from looking unfinished.
-    if (visible.length && !requests)
-      for (let i = visible.length; i < 3; i++) {
-        const y = row(i)
-        c.save()
-        c.setLineDash([12, 10])
-        box(left + 32, y - 49, wide - 64, 98, 26, '#0c103659', '#453f96', 2.5)
-        c.restore()
-        if (i === visible.length)
-          text(
-            'Add more friends with their code',
-            mid,
-            y + 1,
-            23,
-            '#a7a1e6',
-            null,
-          )
-      }
+    if (visible.length && visible.length < 3 && !requests) {
+      const y = row(visible.length)
+      text(
+        tr('Enter a friend code below to get started'),
+        mid,
+        y,
+        23,
+        '#b3c9f2',
+        null,
+      )
+    }
   }
   return { start, screen, result, draw, message }
 }

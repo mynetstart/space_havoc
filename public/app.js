@@ -70,6 +70,17 @@ import {
   measure,
 } from './art.js'
 
+import { language, setLanguage, tr } from './ui-copy.js'
+import {
+  panel as card,
+  title,
+  stageLights,
+  runway,
+  winner,
+  rotateScene,
+  scoreStrip,
+} from './ui-art.js'
+
 const ui = document.querySelector('#ui')
 let focus = 0
 // When the followed player was knocked out. The camera stays for the scene.
@@ -117,14 +128,16 @@ window.addEventListener('storage', (e) => {
   Object.assign(user, { coins, gems, owned, claim })
 })
 const icons = {
+  lock: '<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>',
+  check: '<path d="M3 12l6 6L21 5" stroke-width="4"/>',
   play: '<path d="M7 3L22 12 7 21Z" fill="currentColor"/>',
   friends:
-    '<circle cx="8" cy="8" r="4"/><path d="M1 21v-2a7 6 0 0 1 14 0v2M16 4a4 4 0 0 1 0 8M18 15q5 0 5 6"/>',
+    '<g stroke="#08183c" stroke-width="1.25"><path fill="#178ade" d="M16 13Q23 13 23 20Q23 22 17 22H9Z"/><circle fill="#33d5ff" cx="17" cy="8" r="4.5"/><path fill="#5bf6ff" d="M1 20Q1 13 9 13T17 20Q17 22 9 22T1 20Z"/><circle fill="#87ffff" cx="9" cy="7.6" r="5.5"/><path d="M6 6q1-2 3-2" stroke="#fff" /></g>',
   aliens:
-    '<path d="M7 5L4 1M17 5l3-4M2 12Q2 5 12 5T22 12Q22 20 12 22T2 12Z"/><path d="M6 11l3 3m9-3-3 3M11 18h2"/>',
-  shop: '<path d="M4 7h16l2 15H2ZM8 10V6a4 4 0 0 1 8 0v4"/>',
+    '<g stroke="#210e46" stroke-width="1.25"><path d="M8 7 5 2M16 7l3-5" stroke="#ff80dc" stroke-width="2.4"/><circle fill="#ffe2fd" cx="5" cy="2.6" r="2"/><circle fill="#ffe2fd" cx="19" cy="2.6" r="2"/><path fill="#ff5ac4" d="M1 14Q1 5 12 5T23 14Q22 22 12 22T1 14Z"/><ellipse cx="8" cy="13" rx="2.9" ry="3.7" fill="#fff"/><ellipse cx="16" cy="13" rx="2.9" ry="3.7" fill="#fff"/><path d="M8 13v1m8-1v1m-5 4q1 1 2 0" stroke-width="2"/></g>',
+  shop: '<g stroke="#321341" stroke-width="1.3"><path fill="#ff912c" d="M3 7h17l2 15H2Z"/><path fill="#ffd344" d="M4 7h14l1 14H3Z"/><path stroke="#ffde8c" stroke-width="2.4" d="M7 9V6a4 4 0 0 1 8 0v3"/><path stroke="none" fill="#fff9d8" d="m11 10 1.7 3 3.3.4-2.6 2.3.7 3.5-3-1.7-3 1.7.6-3.5L6 13.4l3.5-.4Z"/></g>',
   settings:
-    '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/>',
+    '<g stroke="#1b1643" stroke-width="1.25"><path fill="#c0b6ff" d="M9 1h6l.6 3 2 .9 2.9-.9 2.5 5-2.2 2v2l2.2 2-2.5 5-3-.9-2 .9-.5 3H9l-.6-3-2-.9-3 .9L1 15l2.2-2v-2L1 9l2.5-5 3 .9 2-.9Z"/><circle fill="#7463d5" cx="12" cy="12" r="5.5"/><circle fill="#f3f5ff" cx="12" cy="12" r="3.5"/></g>',
   throw:
     '<ellipse cx="12" cy="12" rx="11" ry="6" transform="rotate(-25 12 12)"/><ellipse cx="12" cy="12" rx="5" ry="2.5" transform="rotate(-25 12 12)"/>',
   dash: '<path d="M4 4l8 8-8 8M13 4l8 8-8 8"/>',
@@ -283,7 +296,7 @@ function openTopUp() {
   tab = topUpTab
   show('shop')
 }
-const emoteNames = ['Heart', 'Star', 'Hey!']
+const reactions = () => [tr('Heart'), tr('Star'), tr('Hey!')]
 const costs = [[0, 0, 0, 0, 900, -75], discCosts, [0, 250, 300]]
 const fields = ['alien', 'skin', 'emoji']
 const playerName = () => user.name || names[user.alien]
@@ -313,6 +326,8 @@ function fillScreen() {
 }
 function button(label, x, y, w, h, action, cls = '', size = 30) {
   const b = el('button', label, x, y, w, h, cls, size)
+  if (cls.includes('segment'))
+    b.setAttribute('aria-pressed', String(cls.includes('aqua')))
   b.onclick = () => {
     beep()
     if (!filled) fillScreen()
@@ -326,9 +341,12 @@ function iconButton(name, label, x, y, w, h, action, cls = '', size = 34) {
   return b
 }
 const back = (fn) =>
-  iconButton('back', 'Back', 23 - side.left, 14, 98, 84, fn, '', 40)
+  iconButton('back', tr('Back'), 23 - side.left, 14, 98, 84, fn, 'back', 40)
 function toggle(name, label, x, y, w, on, change) {
-  const b = icon(button(label, x, y, w, 84, flip, 'switch', 30), name)
+  const b = icon(
+    button(label, x, y, w, 84, flip, 'switch', w < 280 ? 23 : 30),
+    name,
+  )
   b.setAttribute('role', 'switch')
   b.setAttribute('aria-checked', on)
   function flip() {
@@ -340,7 +358,7 @@ function toggle(name, label, x, y, w, on, change) {
   return b
 }
 function soundToggle(x, y, w) {
-  return toggle('sound', 'Sound', x, y, w, user.sound, (on) => {
+  return toggle('sound', tr('Sound'), x, y, w, user.sound, (on) => {
     user.sound = on
   })
 }
@@ -360,6 +378,21 @@ function field(value, placeholder, x, y, w, maxLength) {
   const input = el('input', '', x, y, w, 84)
   Object.assign(input, { value, placeholder, maxLength, autocomplete: 'off' })
   input.setAttribute('aria-label', placeholder)
+  input.oninput = () => input.removeAttribute('aria-invalid')
+  input.spellcheck = false
+  input.enterKeyHint = 'done'
+  if (placeholder !== tr('Player name')) {
+    input.autocapitalize = 'characters'
+    input.addEventListener('paste', (e) => {
+      const raw = e.clipboardData?.getData('text')
+      if (!raw) return
+      const text = raw.trim().replace(/[\s-]/g, '').toUpperCase()
+      if (!text || text.length > maxLength) return
+      e.preventDefault()
+      input.value = text
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
   return input
 }
 function counters() {
@@ -390,7 +423,7 @@ function counters() {
     )
     b.setAttribute(
       'aria-label',
-      total + (cost < 0 ? ' diamonds' : ' coins') + ', get more',
+      total + ' ' + tr(cost < 0 ? 'diamonds' : 'coins') + ', ' + tr('Get more'),
     )
     b.prepend(money(cost, 1), short)
   }
@@ -402,7 +435,7 @@ let turn = 0,
 function turntable() {
   const area = el('div', '', 409, 130, 446, 471, 'turntable')
   area.setAttribute('role', 'slider')
-  area.setAttribute('aria-label', 'Turn alien')
+  area.setAttribute('aria-label', tr('Turn alien'))
   area.setAttribute('aria-valuemin', '-36')
   area.setAttribute('aria-valuemax', '36')
   area.tabIndex = 0
@@ -480,7 +513,7 @@ const social = createFriends({
 })
 function sendInvite(to) {
   if (socket?.readyState !== WebSocket.OPEN || room.players.every(Boolean))
-    return social.message('Room unavailable')
+    return social.message(tr('Room unavailable'))
   socket.send(JSON.stringify({ type: 'invite', to }))
 }
 // Aliens, discs and emotes: a grid to choose from and one button to buy.
@@ -489,7 +522,7 @@ function shelves() {
   else
     costs[tab].forEach((_, i) => {
       tile(
-        (tab === 0 ? names : emoteNames)[i],
+        (tab === 0 ? names : reactions())[i],
         ...shelf(i, tab === 2 ? 224 : 126),
         i === item,
         () => {
@@ -507,8 +540,8 @@ function shelves() {
   const discs = tab === 1
   const { left, width } = stand()
   if (discs && isLocked(user, item)) {
-    const label = 'Get ' + discName(plasmaOf(item)) + ' first'
-    button(
+    const label = tr('Get Plasma first')
+    const locked = button(
       label,
       left,
       578,
@@ -519,49 +552,99 @@ function shelves() {
         show('shop')
       },
       'aqua',
-      fit(label, 34, 340),
+      fit(label, 34, width - 96),
     )
+    icon(locked, 'lock')
+    locked.setAttribute('aria-description', discName(plasmaOf(item)))
     return
   }
   const short = owned ? 0 : Math.abs(cost) - user[currency]
   const upgrade = discs && isRemix(item)
+  const selected = item
+  const name = discs
+    ? discName(selected)
+    : (tab === 0 ? names : reactions())[selected]
+  const action = upgrade ? tr('Upgrade') : tr('Buy')
+  const execute = () => {
+    if (!equip(user, fieldName, key, selected, cost)) {
+      const diff = Math.abs(cost) - user[currency]
+      if (diff > 0) {
+        openTopUp()
+        toast(
+          tr('You need {amount} more {currency}.', {
+            amount: amount(diff),
+            currency: tr(currency),
+          }),
+        )
+      } else show('shop')
+      return
+    }
+    if (shopOrigin === 'aliens' && fieldName === 'alien') pick = selected
+    save()
+    show('shop')
+    if (discs && !owned && selected && !upgrade)
+      toast(
+        tr('Unlocked {item}', { item: discName(selected + firstRemix - 1) }),
+      )
+  }
   const buy = button(
     equipped
-      ? 'Equipped'
+      ? tr('Equipped')
       : owned
-        ? 'Equip'
+        ? tr('Equip')
         : short > 0
-          ? 'Need'
-          : upgrade
-            ? 'Upgrade'
-            : 'Buy',
+          ? tr('Top Up')
+          : action,
     left,
     578,
     width,
     86,
     () => {
-      if (!equip(user, fieldName, key, item, cost)) {
-        openTopUp()
-        return toast(
-          'You need ' +
-            amount(short) +
-            ' more ' +
-            (cost < 0 ? 'diamonds' : 'coins'),
-        )
-      }
-      save()
-      show('shop')
-      if (discs && !owned && item && !upgrade)
-        toast(discName(item + firstRemix - 1) + ' unlocked')
+      if (owned || user.owned.includes(key)) return execute()
+      if (short > 0) return openTopUp()
+      if (user[currency] < Math.abs(cost)) return execute()
+      confirmChoice(
+        tr('Buy {item}?', { item: name }),
+        tr('Balance after purchase') +
+          '  ·  ' +
+          amount(user[currency] - Math.abs(cost)) +
+          ' ' +
+          tr(currency),
+        action,
+        execute,
+        cost,
+      )
     },
-    equipped ? 'aqua' : short > 0 ? 'poor' : 'lime',
-    38,
+    equipped ? 'worn' : short > 0 ? 'aqua' : 'lime',
+    short > 0 || upgrade ? 33 : 38,
   )
-  if (!owned) {
-    buy.append(money(cost, 0.95))
-    buy.append(short > 0 ? amount(short) + ' more' : amount(cost))
+  if (equipped) {
+    buy.disabled = true
+    icon(buy, 'check')
   }
+  if (!owned && short <= 0) buy.append(money(cost, 0.95), amount(cost))
+  if (!owned && short > 0) icon(buy, 'plus')
 }
+const decision = document.querySelector('#decision')
+function confirmChoice(question, detail, action, execute, cost) {
+  const [cancel, yes] = decision.querySelectorAll('button')
+  decision.querySelector('h2').textContent = question
+  decision.querySelector('p').textContent = detail
+  cancel.textContent = tr('Cancel')
+  cancel.onclick = () => decision.close()
+  yes.textContent = action
+  yes.className = cost ? 'lime' : 'remove'
+  if (cost) yes.append(money(cost, 1), amount(cost))
+  yes.onclick = () => {
+    decision.close()
+    execute()
+  }
+  decision.showModal()
+  cancel.focus({ preventScroll: true })
+}
+let shopOrigin = 'home'
+let pageMotion
+
 function home() {
   autoInvite = null
   const old = socket
@@ -574,20 +657,31 @@ function home() {
   show('home')
 }
 function show(s) {
+  const typedName =
+    page === 'settings' && s === 'settings'
+      ? ui.querySelector('input')?.value
+      : undefined
+  if (page === 'settings') social.message('')
+  if (s === 'shop' && page !== 'shop')
+    shopOrigin = page === 'aliens' ? 'aliens' : 'home'
+  if (decision.open && (s !== page || (s === 'battle' && !paused)))
+    decision.close()
   if (page === 'shop' && s !== 'shop') {
     social.message('')
     topUp.leave()
   }
   if (page !== s) {
     entered = performance.now() / 1000
-    if (user.motion && s !== 'battle')
-      ui.animate(
+    pageMotion?.cancel()
+    if (user.motion && s !== 'battle') {
+      pageMotion = ui.animate(
         [
-          { opacity: 0.4, transform: 'translateY(12px)' },
+          { opacity: 0.18, transform: 'translateY(2%)' },
           { opacity: 1, transform: 'none' },
         ],
-        { duration: 180, easing: 'ease-out' },
+        { duration: 230, easing: 'cubic-bezier(.18,.78,.28,1)' },
       )
+    }
   }
   page = s
   if (s !== 'home') catchBack()
@@ -608,11 +702,11 @@ function show(s) {
       fit(playerName(), 32, 150),
     )
     pilot.style.setProperty('--pilot', colors[user.alien])
-    pilot.setAttribute('aria-label', playerName() + ', edit profile')
+    pilot.setAttribute('aria-label', playerName() + ', ' + tr('Edit profile'))
     icon(pilot, 'edit')
     pilot.append(pilot.firstChild)
     icon(
-      button('QUICK PLAY', 420, 476, 440, 108, quickPlay, 'lime quick', 58),
+      button(tr('QUICK PLAY'), 396, 475, 488, 108, quickPlay, 'lime quick', 57),
       'play',
     )
     ;[
@@ -629,37 +723,70 @@ function show(s) {
       ['Shop', '#ffd66a', () => show('shop')],
       ['Settings', '#d3b8ff', () => show('settings')],
     ].forEach(([label, tint, action], i) => {
-      const b = button(label, 150 + i * 248, 602, 236, 90, action, 'nav', 33)
+      const b = button(
+        tr(label),
+        113 + i * 267,
+        604,
+        253,
+        88,
+        action,
+        'nav',
+        32,
+      )
       b.style.setProperty('--tint', tint)
       icon(b, label.toLowerCase())
+      b.dataset.nav = label.toLowerCase()
     })
   } else if (s === 'settings') {
     back(home)
-    const { extras, top } = settings()
-    const input = field(user.name, 'Player name', 440, top + 66, 400, 12)
-    soundToggle(316, top + 172, 316)
-    toggle('effects', 'Effects', 648, top + 172, 316, user.motion, (on) => {
+    const extras = settings()
+    const input = field(
+      typedName ?? user.name,
+      tr('Player name'),
+      167,
+      457,
+      360,
+      12,
+    )
+    const selectLanguage = (value) => {
+      if (value === language) return
+      setLanguage(value)
+      updateLanguage()
+      show('settings')
+      ui.querySelector('[lang="' + value + '"]')?.focus({ preventScroll: true })
+    }
+    for (const [i, value] of ['en', 'ms'].entries()) {
+      const buttonLang = button(
+        i ? 'Bahasa Melayu' : 'English',
+        623 + i * 251,
+        234,
+        241,
+        84,
+        () => selectLanguage(value),
+        language === value ? 'segment aqua' : 'segment',
+        29,
+      )
+      buttonLang.lang = value
+    }
+    soundToggle(623, 345, 492)
+    toggle('effects', tr('Effects'), 623, 442, 492, user.motion, (on) => {
       user.motion = on
       document.body.classList.toggle('reduced', !on)
     })
     extras.forEach((add, i) =>
-      add(316 + i * 332, top + 272, extras.length > 1 ? 316 : 648),
+      add(623 + i * 251, 539, extras.length > 1 ? 241 : 492),
     )
     const submit = () => {
-      user.name = input.value.replace(/[^A-Za-z0-9 _-]/g, '').trim()
+      if (/[^A-Za-z0-9 _-]/.test(input.value)) {
+        input.setAttribute('aria-invalid', 'true')
+        input.focus()
+        return toast(tr('Use letters A–Z, numbers, spaces, - or _.'))
+      }
+      user.name = input.value.trim()
       save()
       home()
     }
-    button(
-      'Save',
-      490,
-      top + (extras.length ? 382 : 282),
-      300,
-      90,
-      submit,
-      'lime',
-      40,
-    )
+    button(tr('Save'), 167, 556, 360, 88, submit, 'lime', 40)
     input.onkeydown = (e) => {
       if (e.key === 'Enter') submit()
     }
@@ -682,7 +809,7 @@ function show(s) {
       })
     }
     button(
-      prev === 'home' ? 'Select' : 'Ready',
+      prev === 'home' ? tr('Select') : tr('Ready'),
       about().x + 24,
       434,
       about().w - 48,
@@ -706,7 +833,7 @@ function show(s) {
     )
     icon(
       button(
-        'Random',
+        tr('Random'),
         306,
         556,
         260,
@@ -721,7 +848,7 @@ function show(s) {
       'shuffle',
     )
     button(
-      'Create Room',
+      tr('Create Room'),
       586,
       556,
       388,
@@ -735,40 +862,44 @@ function show(s) {
     )
   } else if (s === 'join') {
     back(() => show('aliens'))
-    const input = field(code, 'Room code', 442, 272, 396, 6)
+    const input = field(code, tr('Room code'), 442, 272, 396, 6)
     input.classList.add('code-input')
     input.style.fontSize = '3.4cqw'
     const submit = () => {
       code = input.value.toUpperCase().trim()
       if (/^[A-Z0-9]{6}$/.test(code)) connect(false)
-      else toast('Enter a six-character code')
+      else {
+        input.setAttribute('aria-invalid', 'true')
+        input.focus()
+        toast(tr('Enter a six-character code'))
+      }
     }
     input.onkeydown = (e) => {
       if (e.key === 'Enter') submit()
     }
-    button('Join Room', 442, 386, 396, 88, submit, 'lime', 40)
+    button(tr('Join Room'), 442, 386, 396, 88, submit, 'lime', 40)
   } else if (s === 'connecting' || s === 'lobby') {
     back(home)
     if (s === 'lobby') {
       icon(
         button(
-          'Copy link',
-          862,
+          tr('Copy link'),
+          875,
           31,
-          206,
+          253,
           84,
           async () => {
             try {
               await navigator.clipboard.writeText(
                 location.origin + '/?room=' + code,
               )
-              toast('Room link copied')
+              toast(tr('Room link copied'))
             } catch {
-              toast('Share the code  ' + code)
+              toast(tr('Share this code') + '  ' + code)
             }
           },
           '',
-          29,
+          28,
         ),
         'copy',
       )
@@ -776,7 +907,7 @@ function show(s) {
       room.players.forEach((p, i) => {
         if (p) return
         const b = button(
-          'Invite friend',
+          tr('Invite friend'),
           seats[i].x,
           200,
           seats[i].w,
@@ -788,17 +919,20 @@ function show(s) {
         icon(b, 'plus')
       })
       if (me === room.host)
-        icon(button('Start', 460, 546, 360, 96, startRoom, 'lime', 50), 'play')
+        icon(
+          button(tr('Start'), 460, 546, 360, 96, startRoom, 'lime', 50),
+          'play',
+        )
     }
   } else if (s === 'search') {
-    button('Cancel', 510, 602, 260, 86, home, '', 34)
+    button(tr('Cancel'), 510, 602, 260, 86, home, '', 34)
   } else if (s === 'shop') {
-    back(home)
+    back(() => (shopOrigin === 'aliens' ? show('aliens') : home()))
     counters()
     const tabs = columns(4, 133, 883 - Math.min(68, side.right / 2), 8)
     ;['Aliens', 'Disc Skins', 'Emotes', 'Top Up'].forEach((label, i) => {
       button(
-        label,
+        tr(label),
         tabs[i].x,
         14,
         tabs[i].w,
@@ -808,8 +942,8 @@ function show(s) {
           item = i === 1 ? user.skin || 1 : 0
           show('shop')
         },
-        tab === i ? 'aqua' : '',
-        tabs[i].w > 200 ? 32 : 29,
+        tab === i ? 'segment aqua' : 'segment',
+        fit(tr(label), tabs[i].w > 200 ? 32 : 29, tabs[i].w - 24),
       )
     })
     if (tab === topUpTab) topUp.controls()
@@ -817,16 +951,28 @@ function show(s) {
   } else if (s === 'battle') {
     social.screen(s)
     if (paused) {
-      icon(button('Resume', 460, 284, 360, 88, pause, 'lime', 40), 'play')
+      icon(button(tr('Resume'), 460, 284, 360, 88, pause, 'lime', 40), 'play')
       soundToggle(460, 386, 360)
-      icon(button('Leave match', 460, 484, 360, 84, home, '', 32), 'exit')
+      icon(
+        button(tr('Leave match'), 460, 484, 360, 84, requestExit, 'exit', 32),
+        'exit',
+      )
       return
     }
     if (g.breakTime) return
     if (!g.ps[me].alive) {
       pauseButton()
       if (g.ps.filter((p) => p.alive).length > 1) {
-        const b = button('Next', 818, 600, 180, 86, spectateNext, 'aqua', 34)
+        const b = button(
+          tr('Next'),
+          809,
+          600,
+          218,
+          86,
+          spectateNext,
+          'aqua',
+          language === 'ms' ? 26 : 34,
+        )
         b.id = 'watch'
         icon(b, 'next')
         b.append(b.firstChild)
@@ -838,11 +984,11 @@ function show(s) {
     const { x, w } = standings()
     const again = [x, 594, w * 0.53, 92]
     if (mode === 'quick')
-      icon(button('Play Again', ...again, quickPlay, 'lime', 38), 'play')
+      icon(button(tr('Play Again'), ...again, quickPlay, 'lime', 38), 'play')
     else if (me === room.host)
-      icon(button('Rematch', ...again, startRoom, 'lime', 38), 'again')
-    else el('div', 'Waiting for host', ...again, 'chip', 26)
-    button('Main Menu', x + w * 0.55, 594, w * 0.45, 92, home, '', 36)
+      icon(button(tr('Rematch'), ...again, startRoom, 'lime', 38), 'again')
+    else el('div', tr('Waiting for host'), ...again, 'chip', 26)
+    button(tr('Main Menu'), x + w * 0.55, 594, w * 0.45, 92, home, '', 36)
   }
   if (s !== 'battle') social.screen(s)
 }
@@ -865,7 +1011,7 @@ function settings() {
   const extras = []
   if (canFill)
     extras.push((x, y, w) =>
-      toggle('full', 'Full screen', x, y, w, user.full, (on) => {
+      toggle('full', tr('Full screen'), x, y, w, user.full, (on) => {
         user.full = on
         on ? fill() : leaveFill()
       }),
@@ -873,11 +1019,20 @@ function settings() {
   if (canInstall())
     extras.push((x, y, w) =>
       icon(
-        button('Install app', x, y, w, 84, () => install(toast), '', 30),
+        button(
+          tr('Install app'),
+          x,
+          y,
+          w,
+          84,
+          () => install(toast),
+          '',
+          w < 280 ? 22 : 30,
+        ),
         'install',
       ),
     )
-  return { extras, top: extras.length ? 134 : 180 }
+  return extras
 }
 function quickPlay() {
   mode = 'quick'
@@ -909,7 +1064,7 @@ function connect(create) {
   const timeout = setTimeout(() => {
     if (socket === ws && page === 'connecting') {
       home()
-      toast('Room connection timed out')
+      toast(tr('Room connection timed out'))
     }
   }, 11000)
   ws.onmessage = (e) => {
@@ -952,7 +1107,7 @@ function connect(create) {
     clearTimeout(timeout)
     if (ws === socket) {
       home()
-      toast('Room closed. Check your connection.')
+      toast(tr('Room closed. Check your connection.'))
     }
   }
 }
@@ -993,6 +1148,14 @@ function begin(state) {
   show('battle')
   beep(290, 0.2)
 }
+function requestExit() {
+  confirmChoice(
+    tr('Leave this match?'),
+    tr('You won’t be able to rejoin this match.'),
+    tr('Leave match'),
+    home,
+  )
+}
 function pause() {
   paused = !paused
   show('battle')
@@ -1013,12 +1176,12 @@ function finish() {
 }
 
 const pauseButton = () =>
-  iconButton('pause', 'Menu', 1165 + side.right, 14, 92, 84, pause, '', 38)
+  iconButton('pause', tr('Menu'), 1165 + side.right, 14, 92, 84, pause, '', 38)
 function controls() {
   pauseButton()
   if (touch) joystick()
   const fire = button(
-    'Throw',
+    tr('Throw'),
     ...(touch
       ? [1081 + side.right * 0.92, 519, 176, 176]
       : [1112 + side.right * 0.92, 542, 138, 138]),
@@ -1035,7 +1198,7 @@ function controls() {
   }
   fire.onlostpointercapture = () => (touchFire = false)
   const dash = button(
-    'Dash',
+    tr('Dash'),
     ...(touch
       ? [935 + side.right * 0.92, 565, 124, 124]
       : [996 + side.right * 0.92, 574, 100, 100]),
@@ -1049,7 +1212,7 @@ function controls() {
   icon(dash, 'dash')
   iconButton(
     'emote' + user.emoji,
-    'Emote',
+    tr('Emote'),
     1169 + side.right,
     108,
     84,
@@ -1089,6 +1252,14 @@ function joystick() {
   }
 }
 window.addEventListener('keydown', (e) => {
+  if (decision.open) return
+  if (page !== 'battle' && e.code === 'Escape' && !e.repeat) {
+    if (document.activeElement?.tagName === 'INPUT')
+      document.activeElement.blur()
+    else if (page === 'search' || page === 'results') home()
+    else ui.querySelector('.back')?.click()
+    return
+  }
   if (page !== 'battle') return
   if (e.code === 'Escape' && !e.repeat) {
     pause()
@@ -1188,29 +1359,7 @@ function send(n, u) {
   return news
 }
 // Two fighters on each side of the clock, with the round underneath.
-function hud({ label, roundColor, secs, closing, alive, t }) {
-  box(486, 66, 308, 50, 18, '#0b0d33e6', '#5d58c4', 3)
-  box(318, 8, 644, 72, 26, '#0b0d33f2', '#5d58c4', 3)
-  g.ps.forEach((p, i) => {
-    const x = 327 + i * 126 + (i > 1 ? 122 : 0)
-    if (i === me) {
-      box(x, 15, 126, 58, 20, colors[p.alien] + '3d', colors[p.alien], 2.5)
-    }
-    c.save()
-    c.globalAlpha = p.alive ? 1 : 0.35
-    alien(p.alien, x + 41, 46, 0.4, 0, t, true)
-    text(p.score, x + 95, 46, 38, '#fff')
-    c.restore()
-    if (!p.alive) text('×', x + 41, 43, 46, '#ff6595', navyColor, 5)
-  })
-  const hurry = secs <= 10 && user.motion ? 1 + 0.07 * Math.sin(t * 12) : 1
-  box(584, 2, 112, 84, 24, closing ? '#5b1238' : '#241b6b', roundColor, 3)
-  at(640, 47, hurry, 0, () =>
-    text(secs, 0, 0, 52, closing ? '#ffb765' : '#fff'),
-  )
-  text(label, 502, 100, 22, roundColor, null, 0, 'left')
-  text(alive + ' left', 778, 100, 22, lime, null, 0, 'right')
-}
+
 function renderBattle(t, elapsed) {
   const live = socket && net
   if (live) {
@@ -1224,11 +1373,23 @@ function renderBattle(t, elapsed) {
   const meAlive = g.ps[me].alive
   const secs = Math.max(0, Math.ceil(roundLimit(g.round) - Math.max(g.t, 0)))
   const label = extra
-    ? 'TIEBREAK ' + (g.round - regulation)
-    : 'ROUND ' + g.round + ' / ' + regulation
+    ? tr('TIEBREAK') + ' ' + (g.round - regulation)
+    : tr('ROUND') + ' ' + g.round + ' / ' + regulation
   const roundColor = extra ? gold : cyan
   const closing = secs <= closeTime
-  hud({ label, roundColor, secs, closing, alive, t })
+  scoreStrip(
+    g,
+    me,
+    label,
+    roundColor,
+    secs,
+    closing,
+    alive,
+    t,
+    user.motion,
+    colors,
+    roundLimit(g.round),
+  )
   // Let the last cut play out before the banner covers it.
   const cutting = view.runners.some((r) => r.slice?.age < sceneTime)
   if (!paused && g.breakTime && !cutting) {
@@ -1237,7 +1398,9 @@ function renderBattle(t, elapsed) {
     const decide = g.round >= regulation && !champion
     const tint = champion ? gold : roundColor
     shade('#090b2b99')
-    box(308, 187, 664, 342, 48, '#111339f5', tint, 4)
+    card(308, 178, 664, 366, tint)
+    box(350, 479, 580, 42, 19, '#080e29')
+    stageLights(640, 345, tint, user.motion ? t : 0, 0.59)
     for (let j = 0; j < 8; j++) {
       const d = j % 2 ? 1 : -1
       star(
@@ -1249,10 +1412,10 @@ function renderBattle(t, elapsed) {
     }
     text(
       champion
-        ? 'CHAMPION'
+        ? tr('CHAMPION')
         : g.winner < 0
-          ? 'ROUND DRAW'
-          : 'ROUND ' + g.round + ' WINNER',
+          ? tr('ROUND DRAW')
+          : tr('ROUND {n} WINNER', { n: g.round }),
       640,
       236,
       39,
@@ -1261,35 +1424,39 @@ function renderBattle(t, elapsed) {
     if (idx >= 0) {
       alien(g.ps[idx].alien, 640, 339 + Math.sin(t * 6) * 4, 0.78, 1, t)
       text(
-        g.ps[idx].name + (idx === me ? '  (YOU)' : ''),
+        g.ps[idx].name + (idx === me ? '  (' + tr('YOU') + ')' : ''),
         640,
         451,
         33,
         colors[g.ps[idx].alien],
       )
     } else {
-      text('No survivors!', 640, 338, 48, gold)
-      text('No point awarded', 640, 411, 26)
+      text(tr('No survivors!'), 640, 338, 48, gold)
+      text(tr('No point awarded'), 640, 411, 26)
     }
     const map = arenas[nextArena(g)]
     const next = champion
-      ? 'Final standings'
-      : (decide ? 'Tiebreak' : 'Round ' + (g.round + 1)) + '  •  ' + map
-    text(next + ' in ' + Math.ceil(g.breakTime) + 's', 640, 494, 22)
+      ? tr('Final standings')
+      : (decide ? tr('Tiebreak') : tr('Round') + ' ' + (g.round + 1)) +
+        '  •  ' +
+        map
+    text(next + '   ·   ' + Math.ceil(g.breakTime) + 's', 640, 494, 22)
   } else if (!paused && g.breakTime) {
     // Nothing covers the scene.
   } else if (!paused && g.t < 0) {
-    box(355, 190, 570, 64, 30, '#0b0d32eb', roundColor, 2)
+    box(331, 185, 618, 72, 23, '#0a1032f7', roundColor, 3)
+    box(541, 253, 198, 4, 2, roundColor)
     box(324, 402, 632, 53, 23, '#090c2de8', '#9174ec', 2)
     const pulse = -g.t % 1
-    oval(640, 332, 62, 62, '#0d0b37f0', '#625698', 4)
+    oval(640, 332, 68, 68, '#10153be6', '#080d2d', 5)
+    oval(640, 332, 60, 60, '#222552', '#5068a7', 4)
     c.beginPath()
     c.arc(640, 332, 62, -Math.PI / 2, Math.PI * (pulse * 2 - 0.5))
     c.strokeStyle = gold
     c.lineWidth = 7
     c.stroke()
     text(
-      (extra ? 'TIEBREAK' : 'ROUND ' + g.round) +
+      (extra ? tr('TIEBREAK') : tr('ROUND') + ' ' + g.round) +
         '  •  ' +
         arenas[g.arena].toUpperCase(),
       640,
@@ -1306,22 +1473,22 @@ function renderBattle(t, elapsed) {
     )
     text(
       !meAlive
-        ? 'Spectating the tied leaders'
+        ? tr('Spectating the tied leaders')
         : extra
-          ? 'Last survivor wins the match'
-          : 'One life. Last survivor wins the round.',
+          ? tr('Last survivor wins the match')
+          : tr('One life. Last survivor wins the round.'),
       640,
       430,
       25,
     )
   } else if (!paused) {
-    if (g.t < 0.48) text('GO!', 640, 310, 90, lime)
+    if (g.t < 0.48) text(tr('GO!'), 640, 310, 90, lime)
     if (closing) {
       const p = g.ps[me]
       const danger =
         meAlive &&
         safeRadius(g) - Math.hypot(p.x - g.center.x, p.y - g.center.y) < 180
-      const warn = danger ? 'Get inside the ring!' : 'Zone closing'
+      const warn = danger ? tr('Get inside the ring!') : tr('Zone closing')
       const w = textWidth(warn, 26) + 56
       box(640 - w / 2, 128, w, 44, 22, '#4d0c37f2', '#ff557e', 3)
       text(warn, 640, 151, 26, danger ? '#fff' : '#ffdf79')
@@ -1329,7 +1496,9 @@ function renderBattle(t, elapsed) {
     if (!meAlive && g.ps[focus].alive) {
       box(280, 600, 514, 82, 29, '#090e32ef', colors[g.ps[focus].alien], 3)
       text(
-        extra ? 'Tiebreak  •  Spectating' : 'Knocked out  •  Spectating',
+        extra
+          ? tr('Tiebreak  •  Spectating')
+          : tr('Knocked out  •  Spectating'),
         537,
         623,
         23,
@@ -1340,9 +1509,9 @@ function renderBattle(t, elapsed) {
   }
   if (paused) {
     shade('#04062bc9')
-    box(416, 138, 448, 460, 40, '#17124af5', '#5d58c4', 3)
-    text('MENU', 640, 196, 50)
-    text('The match keeps going', 640, 246, 22, cyan, null)
+    card(410, 134, 460, 466, cyan)
+    text(tr('MENU'), 640, 197, 46)
+    text(tr('The match keeps going'), 640, 246, 22, cyan, null)
   } else if (meAlive && !g.breakTime) {
     const p = (live && net.mine) || g.ps[me]
     document
@@ -1361,15 +1530,29 @@ function renderBattle(t, elapsed) {
       const x = 640 + (i - (active.length - 1) / 2) * 196
       box(x - 92, 654, 184, 42, 20, '#0b0d33e6', color, 3)
       text(
-        kind === 'guard' ? label : label + '  ' + Math.ceil(left),
+        kind === 'guard' ? tr(label) : tr(label) + '  ' + Math.ceil(left),
         x,
         676,
         24,
         color,
       )
     })
+    if (!touch && g.t < 4 && !active.length) {
+      const keys =
+        'WASD  ' +
+        tr('Move') +
+        '     /     Shift  ' +
+        tr('Dash') +
+        '     /     Space  ' +
+        tr('Throw') +
+        '     /     E  ' +
+        tr('Emote')
+      const width = textWidth(keys, 22) + 52
+      box(640 - width / 2, 647, width, 49, 18, '#050c29db', '#778bca', 2)
+      text(keys, 640, 672, 22, '#e3f8ff', null)
+    }
     if (socket && t - received > 2)
-      text('Waiting for server…', 640, 264, 32, gold)
+      text(tr('Waiting for server…'), 640, 264, 32, gold)
   }
 }
 function draw(time) {
@@ -1377,40 +1560,43 @@ function draw(time) {
   requestAnimationFrame(draw)
   pace(time / 1000 - last)
   if (!beginFrame()) return
-  const t = time / 1000,
-    elapsed = Math.min(t - last || 0, 0.15)
-  last = t
+  const now = time / 1000,
+    elapsed = Math.min(now - last || 0, 0.15)
+  last = now
+  const t = user.motion || page === 'battle' ? now : 0
   sky(t, page === 'battle' ? view : null, page === 'home', user.motion)
-  const wave = Math.sin(t * 2) * (user.motion ? 7 : 2)
-  const card = (x, y, w, h, color, active = false) => {
-    const face = c.createLinearGradient(0, y, 0, y + h)
-    face.addColorStop(0, active ? '#51419c' : '#372b80')
-    face.addColorStop(0.45, '#1f185a')
-    face.addColorStop(1, '#141042')
-    box(x, y + 7, w, h, 28, '#07061f')
-    box(x, y, w, h, 28, face, active ? lime : '#5d58c4', active ? 4 : 3)
-    box(x + 26, y + 5, w - 52, 3, 1.5, color + (active ? 'aa' : '66'))
+  const wave = user.motion ? Math.sin(t * 2) * 7 : 0
+  if (upright.matches && page !== 'battle') {
+    rotateScene(user.alien, user.skin, user.motion ? t : 0)
+    return
   }
-  const title = (label) => {
-    text(label, 640, 63, 54, '#6a4fd6', '#150d41', 12)
-    text(label, 640, 57, 54, '#fff', '#2a1a68', 7)
-    const half = textWidth(label, 54) / 2 + 38
-    for (const d of [-1, 1]) star(640 + d * half, 57, 12, cyan)
-  }
+  const anim =
+    page !== 'battle' && user.motion
+      ? Math.min(1, Math.max(0, 1 - (now - entered) / 0.23))
+      : 0
+  if (anim > 0) c.translate(0, 14 * anim ** 3)
+  if (page !== 'battle' && page !== 'home') shade('#060d283b')
+
   if (page === 'home') {
     hangar(t, user.alien, user.skin, user.motion)
+    runway(user.motion ? t : 0)
     const x = 68 - side.left
     oval(x, 56, 40, 40, '#1e1d4f', colors[user.alien], 3)
     alien(user.alien, x, 61, 0.41, 0, t, true)
   } else if (page === 'settings') {
-    title('SETTINGS')
-    const { extras, top } = settings()
-    card(270, top - 20, 740, extras.length ? 526 : 426, '#937eff')
-    text('Player name', 640, top + 30, 28, cyan)
+    title(tr('SETTINGS'))
+    const tone = colors[user.alien]
+    card(134, 128, 426, 540, tone)
+    stageLights(347, 283, tone, user.motion ? t : 0, 0.69)
+    podium(347, 364, 0.295, tone)
+    alien(user.alien, 347, 271 + wave * 0.48, 0.917, 0.25, t)
+    text(tr('Player name'), 347, 423, 27, cyan)
+    card(590, 139, 558, canFill || canInstall() ? 529 : 427, cyan)
+    text(tr('Language'), 624, 193, 30, '#fff', null, 0, 'left')
   } else if (page === 'mode' || page === 'invite') {
     social.draw(t, wave, code)
   } else if (page === 'aliens') {
-    title('CHOOSE YOUR ALIEN')
+    title(tr('CHOOSE YOUR ALIEN'))
     names.forEach((n, i) => {
       const [x, y, w, h] = cell(i),
         mid = x + w / 2,
@@ -1429,20 +1615,22 @@ function draw(time) {
         ;(cost < 0 ? gem : coin)(mid - half + 11, y + 133)
         text(label, mid + 14, y + 134, 23, cost < 0 ? cyan : gold, null)
       }
-      if (user.alien === i && pick !== i) tag('IN USE', x + w - 42, y + 5, cyan)
+      if (user.alien === i && pick !== i)
+        tag(tr('IN USE'), x + w - 42, y + 5, cyan)
     })
-    podium(632, 523, 0.53)
+    stageLights(632, 358, colors[pick], user.motion ? t : 0, 1.04)
+    podium(632, 523, 0.53, colors[pick])
     if (dragId === null && time > returnAfter) {
       const idle = user.motion ? 0.39 * Math.sin(t * 1.1) : 0
       turn += (idle - turn) * Math.min(1, elapsed * 5)
     }
     const yaw = turn
-    text('Drag to turn', 632, 632, 23, '#c9d6ff')
+    text(tr('Drag to turn'), 632, 632, 23, '#c9d6ff')
     for (const d of [-1, 1]) {
       c.beginPath()
-      c.moveTo(632 + d * 84, 625)
-      c.lineTo(632 + d * 91, 632)
-      c.lineTo(632 + d * 84, 639)
+      c.moveTo(632 + d * 111, 625)
+      c.lineTo(632 + d * 119, 632)
+      c.lineTo(632 + d * 111, 639)
       c.lineWidth = 3
       c.strokeStyle = '#c9d6ff'
       c.stroke()
@@ -1452,29 +1640,37 @@ function draw(time) {
     const { x: from, w: wide } = about(),
       mid = from + wide / 2
     card(from, 162, wide, 387, colors[pick])
-    text(pick + 1 + ' of 6', mid, 202, 23, '#b8b2f5', null)
+    text('0' + (pick + 1) + '  /  06', mid, 202, 23, '#b8b2f5', null)
     text(names[pick].toUpperCase(), mid, 270, 78, colors[pick], navyColor, 12)
     text(
       [
-        'Catch me if you can!',
-        'One eye on the prize!',
-        'Born to shine!',
-        'Triple trouble!',
-        'Hear me roar!',
-        'Moonshot!',
+        tr('Catch me if you can!'),
+        tr('One eye on the prize!'),
+        tr('Born to shine!'),
+        tr('Triple trouble!'),
+        tr('Hear me roar!'),
+        tr('Moonshot!'),
       ][pick],
       mid,
       342,
-      29,
+      26,
     )
-    text('Every alien plays the same', mid, 391, 23, '#b8b2f5', null)
+    text(tr('Every alien plays the same'), mid, 391, 23, '#b8b2f5', null)
   } else if (page === 'arena') {
-    title('PICK THE FIRST ARENA')
-    text('Every round moves to another arena', 640, 529, 23, '#d6d2ff')
+    title(tr('PICK THE FIRST ARENA'))
+    text(tr('Every round moves to another arena'), 640, 529, 23, '#d6d2ff')
     columns(4, 60, 1221, 19).forEach(({ x, w }, i) => {
       const mid = x + w / 2
       const accent = ['#22e4ff', '#ffb020', '#e48aff', '#55ffab'][i]
       card(x, 145, w, 355, accent, arena === i)
+      tag(
+        '0' + (i + 1),
+        x + 42,
+        180,
+        arena === i ? lime : accent,
+        navyColor,
+        20,
+      )
       at(
         mid,
         278 + (i === arena ? wave * 0.6 : 0),
@@ -1487,21 +1683,26 @@ function draw(time) {
       )
       text(arenas[i], mid, 414, 32)
       tag(
-        ['Laser sweep', 'Meteor strikes', 'Gravity well', 'Tractor beam'][i],
+        [
+          tr('Laser sweep'),
+          tr('Meteor strikes'),
+          tr('Gravity well'),
+          tr('Tractor beam'),
+        ][i],
         mid,
         459,
         accent,
       )
     })
   } else if (page === 'join') {
-    title('JOIN ROOM')
+    title(tr('JOIN ROOM'))
     card(339, 134, 602, 398, '#9e84ff')
     alien(1, 237, 368 + wave, 1.09, 0.91, t)
     alien(2, 1046, 368 - wave, 1.09, 0.91, t)
-    text('Enter the code from your host', 640, 212, 32)
+    text(tr('Enter the code from your host'), 640, 212, 32)
   } else if (page === 'connecting') {
     logo(640, 290, 1.25)
-    text('Connecting', 640, 512, 38)
+    text(tr('Connecting'), 640, 512, 38)
     for (let i = 0; i < 3; i++) {
       const hop = user.motion ? Math.max(0, Math.sin(t * 6 - i * 0.8)) : 0
       oval(612 + i * 28, 566 - hop * 12, 7, 7, [cyan, pink, lime][i])
@@ -1510,30 +1711,31 @@ function draw(time) {
     prepare(arena)
     const left = Math.max(0, queueEnd - time),
       count = room.players.filter(Boolean).length
-    title('QUICK PLAY')
+    title(tr('QUICK PLAY'))
     box(400, 104, 480, 54, 27, '#0b0d33e6', '#5d58c4', 3)
     text(arenas[room.arena], 424, 132, 28, cyan, navyColor, 5, 'left')
-    text(count + ' of 4 players', 856, 132, 24, '#fff', null, 0, 'right')
+    text(
+      count + ' / 4 ' + tr('players'),
+      856,
+      132,
+      24,
+      '#fff',
+      null,
+      0,
+      'right',
+    )
     const seats = columns(4, 106, 1174, 36)
     room.players.forEach((p, i) => {
       const seat = seats[i],
         x = seat.x + seat.w / 2,
         col = p ? colors[p.alien] : '#8976ec'
-      box(
-        seat.x,
-        187,
-        seat.w,
-        248,
-        29,
-        p ? '#241b6be6' : '#0c1036b8',
-        p ? col : '#4d47a0',
-        p ? 4 : 3,
-      )
+      if (p) card(seat.x, 187, seat.w, 248, col, i === me)
+      else box(seat.x, 187, seat.w, 248, 26, '#080e2dc9', '#5067ac', 2)
       if (p) {
         podium(x, 361, 0.222, col)
         alien(p.alien, x, 285 + wave * 0.42, 0.747, 0.43, t + i)
         text(
-          i === me ? 'You' : p.name,
+          i === me ? tr('You') : p.name,
           x,
           403,
           fit(p.name, 27, 204),
@@ -1541,30 +1743,30 @@ function draw(time) {
         )
       } else {
         for (let j = 0; j < 3; j++) {
-          const r = (t * 0.8 + j / 3) % 1
+          const r = ((user.motion ? t * 0.8 : 0) + j / 3) % 1
           c.globalAlpha = 1 - r
           oval(x, 292, 16 + r * 63, 16 + r * 63, null, col, 4)
         }
         c.globalAlpha = 1
         text('?', x, 293, 54, '#caaaff')
-        text('Searching', x, 403, 23, '#b8b2f5', null)
+        text(tr('Searching'), x, 403, 23, '#b8b2f5', null)
       }
     })
     text(
       count === 4 || left <= 0
-        ? 'Starting match…'
-        : 'Match starts in ' + Math.ceil(left / 1000),
+        ? tr('Starting match…')
+        : tr('Match starts in {n}', { n: Math.ceil(left / 1000) }),
       640,
       488,
       36,
       gold,
     )
-    text('Bots fill any empty spots', 640, 528, 23, '#d6d2ff')
+    text(tr('Catch your disc to throw again faster.'), 640, 528, 23, '#d6d2ff')
     box(340, 556, 600, 24, 12, '#0a0c30', '#5d58c4', 3)
     box(345, 561, Math.max(14, 590 * (1 - left / queueDuration)), 14, 7, lime)
   } else if (page === 'lobby') {
     prepare(arena)
-    text('Room code', 214, 73, 26, '#d6d2ff', navyColor, 5, 'left')
+    text(tr('Room code'), 214, 73, 26, '#d6d2ff', navyColor, 5, 'left')
     ;[...code].forEach((letter, i) => {
       box(366 + i * 80, 38, 68, 70, 16, '#0a0c30', '#6c62d8', 3)
       text(letter, 400 + i * 80, 75, 46, lime, null)
@@ -1575,39 +1777,34 @@ function draw(time) {
       if (!p) return
       const seat = seats[i],
         x = seat.x + seat.w / 2
-      box(
-        seat.x,
-        200,
-        seat.w,
-        305,
-        30,
-        '#241b6be6',
-        i === me ? lime : colors[p.alien],
-        4,
-      )
+      card(seat.x, 200, seat.w, 305, colors[p.alien], i === me)
       podium(x, 388, 0.224, colors[p.alien])
       alien(p.alien, x, 301 + wave * 0.6, 0.793, 0.4, t)
       text(p.name, x, 437, fit(p.name, 30, 218))
       const roles = []
-      if (i === me) roles.push(['You', lime])
-      if (i === room.host) roles.push(['Host', gold])
-      const shift = (roles.length - 1) * 38
+      if (i === me) roles.push([tr('You'), lime])
+      if (i === room.host) roles.push([tr('Host'), gold])
+      const shift = (roles.length - 1) * 47
       roles.forEach(([label, color], n) =>
-        tag(label, x - shift + n * 76, 476, color),
+        tag(label, x - shift + n * 94, 476, color),
       )
     })
     if (me !== room.host)
-      text('Waiting for the host to start', 640, 590, 32, cyan)
-    else if (!room.players.every(Boolean))
-      text('Bots fill any empty spots', 640, 672, 23, '#d6d2ff')
+      text(tr('Waiting for the host to start'), 640, 590, 32, cyan)
+    else if (
+      !room.players.every(Boolean) &&
+      !document.getElementById('feedback').textContent
+    )
+      text(tr('Share the link to invite friends'), 640, 672, 23, '#d6d2ff')
   } else if (page === 'shop' && tab === topUpTab) {
     topUp.draw(t)
   } else if (page === 'shop' && tab === 1) {
     discShop.draw(elapsed)
   } else if (page === 'shop') {
-    const label = (tab === 0 ? names : emoteNames)[item]
+    const label = (tab === 0 ? names : reactions())[item]
     const tints = tab === 0 ? colors : [pink, gold, cyan]
     const { x: middle } = stand()
+    stageLights(middle, 349, tints[item], user.motion ? t : 0, 0.96)
     podium(middle, 478, 0.495, tints[item])
     if (tab === 0) alien(item, middle, 350 + wave, 1.16, 0.3, t)
     else {
@@ -1640,7 +1837,7 @@ function draw(time) {
       shopCard(
         {
           place: shelf(i, tab === 2 ? 224 : 126),
-          name: (tab === 0 ? names : emoteNames)[i],
+          name: (tab === 0 ? names : reactions())[i],
           tone: tints[i],
           edge: '#ffffff',
           active: i === item,
@@ -1657,7 +1854,7 @@ function draw(time) {
     })
     if (tab === 2) {
       const [x, , w] = shelf(1)
-      text('Show it off during a match', x + w / 2, 478, 25, '#d6d2ff')
+      text(tr('Show it off during a match'), x + w / 2, 478, 25, '#d6d2ff')
     }
   } else if (page === 'battle') {
     renderBattle(t, elapsed)
@@ -1665,31 +1862,24 @@ function draw(time) {
     for (let i = 0; i < 82; i++)
       star(
         (i * 137) % 1280,
-        (i * 325 + t * 90) % 730,
+        (i * 325 + (user.motion ? t : 0) * 90) % 730,
         4 + (i % 7),
         colors[i % 4],
       )
-    text(
-      g.champion === me ? 'VICTORY!' : 'MATCH RESULTS',
-      640,
-      58,
-      66,
-      gold,
-      '#691854',
-      12,
-    )
+    title(g.champion === me ? tr('VICTORY!') : tr('MATCH RESULTS'), gold)
     const top = ranking[0]
     const { x: from, w: wide } = standings(),
       end = from + wide,
       left = 318 - side.left * 0.6
+    winner(left, user.motion ? t : 0)
     podium(left, 520, 0.6, gold)
     alien(top.alien, left, 372 + wave, 1.3, 1, t)
-    tag('CHAMPION', left, 174, gold, navyColor, 24)
+    tag(tr('CHAMPION'), left, 218, gold, navyColor, 22)
     text(top.name, left, 626, fit(top.name, 44, 420), colors[top.alien])
     card(from, 114, wide, 458, gold)
-    text('Player', from + 148, 152, 23, '#b8b2f5', null, 0, 'left')
+    text(tr('Player'), from + 148, 152, 23, '#b8b2f5', null, 0, 'left')
     text('KOs', end - 180, 152, 23, '#b8b2f5', null)
-    text('Wins', end - 80, 152, 23, '#b8b2f5', null)
+    text(tr('Wins'), end - 80, 152, 23, '#b8b2f5', null)
     ranking.forEach((p, i) => {
       const slide = user.motion
         ? 1 - Math.min(1, Math.max(0, (t - entered - i * 0.065) * 4))
@@ -1705,7 +1895,7 @@ function draw(time) {
         wide - 40,
         68,
         22,
-        i ? '#0d0f3a' : '#8a4a0b',
+        i ? (mine ? '#223344' : '#0a1336') : '#60372a',
         mine ? lime : i ? '#453f96' : gold,
         mine ? 3.5 : 2.5,
       )
@@ -1713,21 +1903,36 @@ function draw(time) {
         i && p.score === ranking[i - 1].score
           ? ranking.findIndex((q) => q.score === p.score) + 1
           : i + 1
-      text(place, from + 45, y + 1, 32, i ? '#b8b2f5' : gold)
+      const medal = [gold, '#cfdeff', '#ffaf8a', '#9999bf'][place - 1]
+      oval(from + 50, y, 20, 20, medal, navyColor, 2)
+      text(place, from + 50, y + 1, 26, navyColor, null)
       alien(p.alien, from + 102, y + 5, 0.4, 0, t, true)
       const size = fit(p.name, 30, wide - (mine ? 434 : 368))
       text(p.name, from + 148, y + 1, size, '#fff', navyColor, 5, 'left')
-      if (mine) tag('You', from + 148 + textWidth(p.name, size) + 42, y, lime)
+      if (mine)
+        tag(tr('You'), from + 148 + textWidth(p.name, size) + 42, y, lime)
       text(p.kos, end - 180, y + 1, 30, '#ffc864')
       text(p.score, end - 80, y + 1, 36)
       c.restore()
     })
+    box(from + 20, 491, wide - 40, 65, 20, '#080e29a6')
     const earned = '+' + reward
-    const line = textWidth('Coins earned', 26) + textWidth(earned, 36) + 52,
-      mid = from + wide / 2
-    text('Coins earned', mid - line / 2, 531, 26, '#fff', null, 0, 'left')
-    coin(mid + line / 2 - textWidth(earned, 36) - 24, 531, 1.4)
-    text(earned, mid + line / 2, 532, 36, gold, navyColor, 5, 'right')
+    const position = ranking.findIndex((p) => p.score === g.ps[me].score) + 1
+    text(tr('Your place'), from + 44, 525, 23, '#d7e7ff', null, 0, 'left')
+    text('#' + position, from + wide * 0.4, 525, 34, lime)
+    box(from + wide * 0.48, 506, 2, 36, 1, '#384c81')
+    text(
+      tr('Coins earned'),
+      from + wide * 0.51,
+      525,
+      fit(tr('Coins earned'), 23, wide * 0.49 - 166),
+      '#d7e7ff',
+      null,
+      0,
+      'left',
+    )
+    coin(end - 52 - textWidth(earned, 34), 524, 1.23)
+    text(earned, end - 35, 525, 34, gold, navyColor, 5, 'right')
   }
 }
 const navyColor = '#0a1136'
@@ -1745,23 +1950,47 @@ function relayout() {
   if (!measure()) return
   const typed = ui.querySelector('input')?.value
   show(page)
-  if (typed) ui.querySelector('input').value = typed
+  if (typed != null && ui.querySelector('input'))
+    ui.querySelector('input').value = typed
 }
 window.addEventListener('resize', relayout)
 window.addEventListener('orientationchange', relayout)
 watchInstall(() => page === 'settings' && show(page))
 onBack(() => {
+  if (decision.open) {
+    decision.close()
+    catchBack()
+    return
+  }
   if (page === 'home') return
-  if (page === 'battle' && !paused) pause()
-  else (ui.querySelector('[aria-label=Back]') || { click: home }).click()
+  if (page === 'battle') {
+    pause()
+    return
+  }
+  const back = ui.querySelector('.back')
+  if (back) back.click()
+  else home()
 })
 // A long press must not open a menu over the controls.
 document.querySelector('#stage').addEventListener('contextmenu', (e) => {
   if (e.target.tagName !== 'INPUT') e.preventDefault()
 })
+const upright = window.matchMedia(
+  '(orientation:portrait) and (max-width:600px)',
+)
 const sideways = document.querySelector('#turn')
 sideways.onclick = fill
-if (canFill) sideways.firstElementChild.textContent = 'Tap to play sideways'
+function updateLanguage() {
+  document.documentElement.lang = language
+  sideways.querySelector('strong').textContent = tr('Turn your phone sideways')
+  sideways.querySelector('span').textContent = tr(
+    'Play in landscape for a full view of the arena.',
+  )
+  const launch = sideways.querySelector('button')
+  launch.hidden = !canFill
+  launch.textContent = tr('Play in landscape')
+}
+updateLanguage()
 const invite = new URLSearchParams(location.search).get('room')
 if (invite && /^[A-Z0-9]{6}$/.test(invite)) {
   code = invite

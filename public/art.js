@@ -1,3 +1,4 @@
+import { tr } from './ui-copy.js'
 import { firstRemix, remixes, isRemix } from './discs.js'
 import { drawRemix, remixTrail, flare } from './forge.js'
 import { layer, onWipe, wipe, release } from './layers.js'
@@ -1098,7 +1099,7 @@ export function hangar(t, id, skin, motion) {
       )
     }
   c.globalAlpha = 1
-  logo(640, 96, 0.83)
+  logo(640, 92, 0.77)
 }
 export function makeView() {
   return {
@@ -1172,7 +1173,7 @@ function sparkles(view, t, who) {
     if (word) {
       c.globalAlpha = Math.min(1, 3 * (1 - life))
       text(
-        word,
+        tr(word),
         clamp(e.x, view.x - 465 / view.zoom, view.x + 465 / view.zoom),
         clamp(
           // Keep the word above an alien that is being cut.
@@ -1466,7 +1467,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
         const y = p.y - 136 + Math.sin(t * 5) * 3
         poly([p.x - 10, y, p.x + 10, y, p.x, y + 11], col, white, 2)
         if (g.t < 1 && i === me)
-          text('YOU', p.x, y - 4 - 11 / view.zoom, 22 / view.zoom, white)
+          text(tr('YOU'), p.x, y - 4 - 11 / view.zoom, 22 / view.zoom, white)
       } else if (g.t < 1) {
         // Names stay readable while the camera shows the whole arena.
         text(p.name, p.x, p.y - 136, 22 / view.zoom, col)
@@ -1598,7 +1599,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     c.translate(edge, 0)
     box(0, y - 21, 172, 42, 19, '#081334df', '#ff5f8c', 2)
     if (e.by >= 0) alien(g.ps[e.by].alien, 35, y + 2, 0.24, 0, t, true)
-    else text('ZONE', 43, y, 22, '#ff9db4')
+    else text(tr('ZONE'), 43, y, 22, '#ff9db4')
     text('KO', 92, y, 23, '#ffc864')
     // A disc leaves the portrait in two halves as well.
     for (const d of e.by >= 0 ? [-1, 1] : [0]) {

@@ -1,3 +1,5 @@
+import { tr } from './ui-copy.js'
+import { panel } from './ui-art.js'
 import {
   c,
   podium,
@@ -91,34 +93,11 @@ export function shopCard(
     r = 24
   c.save()
   c.translate(x, y)
-  const width = active ? 4 : 2
-  if (active) {
-    c.shadowColor = '#a6ff24'
-    c.shadowBlur = 16
-  }
-  box(0, 6, w, h, r, '#120a37', '#0a0625', 3)
-  box(
-    0,
-    0,
-    w,
-    h,
-    r,
-    linear(0, h, '#7051b0', '#362174', '#261257'),
-    active ? '#baff30' : hover ? '#7cf9ff' : '#9175da',
-    width,
-  )
-  c.shadowBlur = 0
-  box(
-    4,
-    4,
-    w - 8,
-    h - 8,
-    r - 4,
-    linear(4, h - 8, active ? '#50407e' : '#453585', '#19133e', '#120e35'),
-    '#fff3',
-    1,
-  )
+  panel(0, 0, w, h, tone, active)
+  if (hover && !active) box(1, 1, w - 2, h - 2, r, '#ffffff0a', '#85eaff', 2)
   c.save()
+  c.beginPath()
+  c.roundRect(3, 3, w - 6, h - 6, r - 2)
   c.clip()
   glow(c, w / 2, h * 0.26, w * 0.63, tone, active ? 0.47 : 0.32)
   poly(
@@ -140,15 +119,24 @@ export function shopCard(
   oval(w * 0.5, 120, 45, 4, tone + '3a')
   render(w / 2, 68 + (active ? sin(time * 2.8) * 2 : 0))
   text(name, w / 2, 144, 26, '#ffffff', '#0a072b', 5)
-  box(w / 2 - 72, 162, 144, 35, 17, '#09092dd6', '#4a3880', 1.3)
+  box(
+    w / 2 - 72,
+    162,
+    144,
+    35,
+    17,
+    equipped ? '#c0ff42' : '#060e29',
+    equipped ? '#baff32' : '#354776',
+    1.5,
+  )
   if (price) text(price, w / 2, 181, 23, '#ffffff', null)
   else if (owned)
     text(
-      equipped ? 'Equipped' : 'Owned',
+      equipped ? tr('Equipped') : tr('Owned'),
       w / 2,
       181,
       22,
-      equipped ? '#bcff31' : '#7bffff',
+      equipped ? '#0a143a' : '#8eeaff',
       null,
     )
   else {
@@ -198,7 +186,7 @@ export function createDiscShop({ user, button, el, choose }) {
     const viewer = el('div', '', stand().x - 232, 173, 464, 347, 'turntable')
     viewer.tabIndex = 0
     viewer.setAttribute('role', 'slider')
-    viewer.setAttribute('aria-label', 'Rotate disc')
+    viewer.setAttribute('aria-label', tr('Rotate disc'))
     viewer.setAttribute('aria-valuemin', '0')
     viewer.setAttribute('aria-valuemax', '360')
     const angle = () =>
@@ -243,13 +231,13 @@ export function createDiscShop({ user, button, el, choose }) {
       const [x, , w] = shelf(i)
       const active = family === i
       const b = button(
-        label,
+        tr(label),
         x,
         578,
         w,
         86,
         () => choose(next),
-        active ? 'aqua' : '',
+        active ? 'segment aqua' : 'segment',
         31,
       )
       b.setAttribute('aria-pressed', String(active))
@@ -258,18 +246,20 @@ export function createDiscShop({ user, button, el, choose }) {
     SKINS.forEach((s, i) => {
       const n = slot(i)
       const b = button('', ...shelf(i), () => choose(n), 'tile')
-      b.setAttribute('aria-label', discName(n))
+      b.setAttribute('aria-label', tr(discName(n)))
       b.setAttribute('aria-pressed', String(skin === n))
       b.setAttribute(
         'aria-description',
         user.skin === n
-          ? 'Equipped'
+          ? tr('Equipped')
           : user.owned.includes('d' + n)
-            ? 'Owned'
+            ? tr('Owned')
             : amount(discCosts[n]) +
               ' ' +
-              balanceFor(discCosts[n]) +
-              (isLocked(user, n) ? ', needs ' + discName(plasmaOf(n)) : ''),
+              tr(balanceFor(discCosts[n])) +
+              (isLocked(user, n)
+                ? ', ' + tr('needs') + ' ' + discName(plasmaOf(n))
+                : ''),
       )
       b.style.background = 'transparent'
       b.style.border = '0'
@@ -325,7 +315,7 @@ export function createDiscShop({ user, button, el, choose }) {
         locked: isLocked(user, n),
       },
       (cx, cy) => thumb(i, cx, cy, 74),
-      { time, seed: i, badge: !old && i === 2 && 'NEW' },
+      { time, seed: i, badge: !old && i === 2 && tr('NEW') },
     )
   }
   function showcase() {
@@ -389,7 +379,7 @@ export function createDiscShop({ user, button, el, choose }) {
         tilt,
         -0.27 + 0.026 * sin(time * 1.26),
       )
-    shopTitle(discName(skin), x, 135, 40, s.flare, s.deep)
+    shopTitle(tr(discName(skin)), x, 135, 40, s.flare, s.deep)
     c.save()
     c.translate(x, 520)
     box(-122, -20, 244, 40, 20, '#0a0b2ee8', '#62579d', 1.6)
@@ -407,7 +397,7 @@ export function createDiscShop({ user, button, el, choose }) {
       '#52ebff',
       2.2,
     )
-    text('Drag to rotate', 16, 1, 22, '#dfdcff', null)
+    text(tr('Drag to rotate'), 16, 1, 22, '#dfdcff', null)
     c.restore()
     for (let i = 0; i < count; i++) drawCard(i)
   }
