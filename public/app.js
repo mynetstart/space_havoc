@@ -7,6 +7,7 @@ import {
   equip,
 } from './discs.js'
 import { createDiscShop, shopCard, shopTitle } from './disc-shop.js'
+import { createTopUp } from './top-up.js'
 import { createFriends } from './social.js'
 import {
   names,
@@ -83,6 +84,13 @@ function save() {
     localStorage.setItem(saveKey, JSON.stringify(user))
   } catch {}
 }
+// Another open tab may earn, spend or redeem. Without this, the next save
+// here would put the old balance back.
+window.addEventListener('storage', (e) => {
+  if (e.key !== saveKey || !e.newValue) return
+  const { coins, gems, owned, claim } = JSON.parse(e.newValue)
+  Object.assign(user, { coins, gems, owned, claim })
+})
 const icons = {
   play: '<path d="M7 3L22 12 7 21Z" fill="currentColor"/>',
   friends:
@@ -197,6 +205,24 @@ const discShop = createDiscShop({
     show('shop')
   },
 })
+const topUp = createTopUp({
+  user,
+  save,
+  button,
+  field,
+  tile,
+  toast: (s) => toast(s),
+  reload(message, success) {
+    if (page === 'home' || page === 'shop') show(page)
+    toast(message)
+    if (success) beep(880, 0.3)
+  },
+})
+const topUpTab = 3
+function openTopUp() {
+  tab = topUpTab
+  show('shop')
+}
 const emoteNames = ['Heart', 'Star', 'Hey!']
 const costs = [[0, 0, 0, 0, 900, -75], discCosts, [0, 250, 300]]
 const fields = ['alien', 'skin', 'emoji']
@@ -273,8 +299,15 @@ function counters() {
     [1088, user.gems, -1],
   ]) {
     const total = Number(n).toLocaleString('en-US')
-    const b = el('div', '', x, 25, 169, 61, 'chip', fit(total, 28, 104))
-    b.append(money(cost, 1), total)
+    const b = icon(
+      button('', x, 25, 169, 61, openTopUp, 'chip', fit(total, 28, 74)),
+      'plus',
+    )
+    b.setAttribute(
+      'aria-label',
+      total + (cost < 0 ? ' diamonds' : ' coins') + ', get more',
+    )
+    b.prepend(money(cost, 1), total)
   }
 }
 // The model viewer is local to selection and never sends movement packets.
@@ -365,6 +398,59 @@ function sendInvite(to) {
     return social.message('Room unavailable')
   socket.send(JSON.stringify({ type: 'invite', to }))
 }
+// Aliens, discs and emotes: a grid to choose from and one button to buy.
+function shelves() {
+  if (tab === 1) discShop.controls(item)
+  else
+    costs[tab].forEach((_, i) => {
+      const [x, y] = shelf(i)
+      tile(
+        (tab === 0 ? names : emoteNames)[i],
+        x,
+        y,
+        215,
+        205,
+        i === item,
+        () => {
+          item = i
+          show('shop')
+        },
+      )
+    })
+  const key = 'ade'[tab] + item,
+    fieldName = fields[tab],
+    cost = costs[tab][item],
+    currency = balanceFor(cost)
+  const owned = user.owned.includes(key),
+    equipped = user[fieldName] === item
+  const short = owned ? 0 : Math.abs(cost) - user[currency]
+  const buy = button(
+    equipped ? 'Equipped' : owned ? 'Equip' : short > 0 ? 'Need' : 'Buy',
+    65,
+    580,
+    396,
+    81,
+    () => {
+      if (!equip(user, fieldName, key, item, cost)) {
+        openTopUp()
+        return toast(
+          'You need ' +
+            amount(short) +
+            ' more ' +
+            (cost < 0 ? 'diamonds' : 'coins'),
+        )
+      }
+      save()
+      show('shop')
+    },
+    equipped ? 'aqua' : short > 0 ? 'poor' : 'lime',
+    38,
+  )
+  if (!owned) {
+    buy.append(money(cost, 0.95))
+    buy.append(short > 0 ? amount(short) + ' more' : amount(cost))
+  }
+}
 const shelf = (i) => [
   537 + (i % 3) * 238,
   (tab === 2 ? 224 : 126) + Math.floor(i / 3) * 216,
@@ -381,7 +467,10 @@ function home() {
   show('home')
 }
 function show(s) {
-  if (page === 'shop' && s !== 'shop') social.message('')
+  if (page === 'shop' && s !== 'shop') {
+    social.message('')
+    topUp.leave()
+  }
   if (page !== s) {
     entered = performance.now() / 1000
     if (user.motion && s !== 'battle')
@@ -592,12 +681,12 @@ function show(s) {
   } else if (s === 'shop') {
     back(home)
     counters()
-    ;['Aliens', 'Disc Skins', 'Emotes'].forEach((label, i) => {
+    ;['Aliens', 'Disc Skins', 'Emotes', 'Top Up'].forEach((label, i) => {
       button(
         label,
-        150 + i * 238,
+        128 + i * 189,
         22,
-        226,
+        181,
         70,
         () => {
           tab = i
@@ -605,53 +694,11 @@ function show(s) {
           show('shop')
         },
         tab === i ? 'aqua' : '',
-        30,
+        28,
       )
     })
-    if (tab === 1) discShop.controls(item)
-    else
-      costs[tab].forEach((_, i) => {
-        const [x, y] = shelf(i)
-        tile(
-          (tab === 0 ? names : emoteNames)[i],
-          x,
-          y,
-          215,
-          205,
-          i === item,
-          () => {
-            item = i
-            show('shop')
-          },
-        )
-      })
-    const key = 'ade'[tab] + item,
-      fieldName = fields[tab],
-      cost = costs[tab][item],
-      currency = balanceFor(cost)
-    const owned = user.owned.includes(key),
-      equipped = user[fieldName] === item
-    const short = owned ? 0 : Math.abs(cost) - user[currency]
-    const buy = button(
-      equipped ? 'Equipped' : owned ? 'Equip' : short > 0 ? 'Need' : 'Buy',
-      65,
-      580,
-      396,
-      81,
-      () => {
-        if (!equip(user, fieldName, key, item, cost)) {
-          return toast('Win matches to earn more ' + currency)
-        }
-        save()
-        show('shop')
-      },
-      equipped ? 'aqua' : short > 0 ? 'poor' : 'lime',
-      38,
-    )
-    if (!owned) {
-      buy.append(money(cost, 0.95))
-      buy.append(short > 0 ? amount(short) + ' more' : amount(cost))
-    }
+    if (tab === topUpTab) topUp.controls()
+    else shelves()
   } else if (s === 'battle') {
     social.screen(s)
     if (paused) {
@@ -1438,6 +1485,8 @@ function draw(time) {
       text('Waiting for the host to start', 640, 590, 32, cyan)
     else if (!room.players.every(Boolean))
       text('Bots fill any empty spots', 640, 672, 21, '#d6d2ff')
+  } else if (page === 'shop' && tab === topUpTab) {
+    topUp.draw(t)
   } else if (page === 'shop' && tab === 1) {
     discShop.draw(elapsed)
   } else if (page === 'shop') {

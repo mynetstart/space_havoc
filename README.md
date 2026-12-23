@@ -58,6 +58,29 @@ Buka **Shop → Disc Skins**, pilih **Original** atau **Remix**, kemudian seret 
 
 Remix ialah kosmetik berasingan. Semua pemain mendapat kelajuan, jarak dan saiz perlanggaran yang sama untuk jenis lontaran yang sama. Setiap kemenangan memberi 120 syiling. Pemain lain mendapat 30 syiling dan 10 lagi bagi setiap mata. Baki dan pemilikan disimpan dalam pelayar seperti skin asal. Pelayan mengesahkan julat ID skin sahaja.
 
+## Top Up dan kod redeem
+
+Buka **Shop → Top Up**, atau tekan baki syiling atau permata di bahagian atas skrin.
+
+| Pek | Harga |
+| --- | ---: |
+| 5,000 syiling | RM 4.90 |
+| 12,000 syiling | RM 9.90 |
+| 30,000 syiling | RM 19.90 |
+| 100 permata | RM 4.90 |
+| 250 permata | RM 9.90 |
+| 600 permata | RM 19.90 |
+
+Harga dipaparkan sahaja. Pembelian dengan RM belum dibuka dan tiada penyedia pembayaran disambungkan. Pek dan harga ditetapkan dalam `public/packs.js`.
+
+Setiap pemain boleh menggunakan setiap kod redeem sekali. `POST /redeem` mengenal pasti pemain melalui kuki sesi dan merekodkan penggunaan dalam Durable Object `Friends`. Jika sambungan terputus sebelum jawapan sampai, masukkan kod yang sama sekali lagi untuk menerima ganjaran. Pelayar lain atau kuki yang dipadam dikira sebagai pemain baharu kerana permainan ini tiada akaun.
+
+Repo ini awam, jadi `codes.js` hanya menyimpan SHA-256 setiap kod bersama ganjarannya. Untuk menambah kod, jana 12 aksara rawak dan salin hash ke dalam senarai `rewards`. Kemas kini juga jangkaan dalam `test/redeem.test.js`. Jangan gunakan perkataan yang mudah diteka dan jangan simpan kod asal dalam repo.
+
+```sh
+node -e 'const c=require("crypto"),a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",k=Array.from(c.randomBytes(12),n=>a[n%32]).join("");console.log(k.match(/.{4}/g).join("-"),c.createHash("sha256").update(k).digest("hex"))'
+```
+
 ## Tambah dan jemput rakan
 
 1. Buka **Friends** dan tekan kod lapan aksara di bawah **Your friend code** untuk menyalinnya. Kongsi dengan rakan anda.
@@ -86,7 +109,7 @@ Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimp
 - Susun atur berada dalam kawasan selamat 1280 × 720 di tengah skrin. Kanvas bersambung melepasi kawasan itu sehingga ke tepi paparan, jadi skrin lebih lebar atau lebih tinggi nampak lebih banyak latar dan arena. Gunakan `bleed` dan `shade()` dalam `public/art.js` untuk lukisan yang perlu menutup seluruh skrin.
 - Tajuk, butang dan nombor menggunakan Lilita One. Teks kecil menggunakan Fredoka. Kedua-dua fon disimpan dalam `public/fonts` di bawah lesen SIL Open Font License 1.1 dan salinan lesen disertakan.
 - Warna butang ditetapkan melalui empat pemboleh ubah CSS dalam `public/style.css`. Ikon butang ialah SVG dalam `public/app.js`. Syiling, permata dan emote dilukis dalam `public/art.js`.
-- `shopCard()` dalam `public/disc-shop.js` melukis kad untuk ketiga-tiga tab Shop.
+- `shopCard()` dalam `public/disc-shop.js` melukis kad untuk tab Aliens, Emotes dan Top Up serta kad Disc Skins.
 
 ## Pembangunan dan ujian
 
@@ -104,7 +127,10 @@ Buka http://127.0.0.1:8787 dalam dua tab. Semasa pelayan berjalan, jalankan ujia
 npm run smoke
 node test/quick.mjs
 node test/friends.mjs
+node test/redeem.mjs
 ```
+
+Tetapkan `REDEEM_CODES` kepada senarai kod yang dipisahkan dengan koma supaya `test/redeem.mjs` turut menguji ganjaran.
 
 Ujian rakan meliputi permintaan semasa luar talian, persetujuan, status merentas tab, jemputan ke bilik peribadi dan penyingkiran rakan. Ujian menghubungkan empat pemain melalui WebSocket dan menyemak had bilik, kuasa hos, pergerakan pada semua klien, penolakan pemain lewat serta pemindahan hos. Ujian Quick Play mengesahkan empat pemain dalam satu arena, bilik kedua serentak, pembatalan carian dan tiga bot untuk seorang pemain. Jalankan ujian ini dalam persekitaran tempatan yang kosong supaya sesi ujian tidak bertembung dengan pemain awam.
 

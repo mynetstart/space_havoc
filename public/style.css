@@ -142,6 +142,27 @@ button.icon-only {
   --face: #3a2f8c;
 }
 
+button.chip {
+  justify-content: flex-start !important;
+  gap: 0.6cqw !important;
+  padding: 0 0.9cqw 0 1cqw;
+  color: white;
+  text-shadow: none;
+  box-shadow: none;
+}
+button.chip:active {
+  box-shadow: none;
+}
+button.chip svg {
+  position: absolute;
+  right: 0.75cqw;
+  width: 2.1cqw;
+  height: 2.1cqw;
+  padding: 0.35cqw;
+  color: #0d1238;
+  background: var(--lime);
+  border-radius: 50%;
+}
 .chip {
   font-family: var(--display);
   letter-spacing: 0.02em;
@@ -470,7 +491,8 @@ body.reduced .quick::after {
   width: 0.85em;
   height: 0.85em;
 }
-.friend-input:not(:placeholder-shown) {
+.friend-input:not(:placeholder-shown),
+.redeem-input:not(:placeholder-shown) {
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }

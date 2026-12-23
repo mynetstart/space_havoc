@@ -59,6 +59,10 @@ export class Friends extends DurableObject {
         PRIMARY KEY (sender, recipient)
       );
       CREATE INDEX IF NOT EXISTS inbox ON links(recipient);
+      CREATE TABLE IF NOT EXISTS redemptions (
+        credential TEXT NOT NULL, code TEXT NOT NULL, claim TEXT NOT NULL,
+        PRIMARY KEY (credential, code)
+      );
     `)
     ctx.setWebSocketAutoResponse(
       new WebSocketRequestResponsePair('ping', 'pong'),
@@ -254,6 +258,24 @@ export class Friends extends DurableObject {
     } else return tell('Request unavailable')
     this.refresh(id)
     this.refresh(to)
+  }
+
+  // Called only by the Worker. The first claim wins, and repeating that same
+  // claim is accepted so a player whose connection dropped can ask again.
+  claim(key, code, claim) {
+    this.sql.exec(
+      'INSERT OR IGNORE INTO redemptions(credential, code, claim) VALUES(?,?,?)',
+      key,
+      code,
+      claim,
+    )
+    return (
+      this.query(
+        'SELECT claim FROM redemptions WHERE credential=? AND code=?',
+        key,
+        code,
+      )[0].claim === claim
+    )
   }
 
   // Called only by the private room that owns the sender's live game socket.

@@ -66,9 +66,21 @@ export function shopTitle(str, x, y, size, fill, edge) {
 }
 // One card for every item in the shop: art, name, then price or ownership.
 export function shopCard(
-  { x: xx, y: yy, name, tone, edge, active, hover, cost, owned, equipped },
+  {
+    x: xx,
+    y: yy,
+    name,
+    tone,
+    edge,
+    active,
+    hover,
+    cost,
+    price,
+    owned,
+    equipped,
+  },
   render,
-  { time = 0, seed = 0, fresh = false } = {},
+  { time = 0, seed = 0, badge } = {},
 ) {
   const i = seed,
     w = 215,
@@ -126,7 +138,8 @@ export function shopCard(
   render(w / 2, 68 + (active ? sin(time * 2.8) * 2 : 0))
   text(name, w / 2, 146, 24, '#ffffff', '#0a072b', 5)
   box(w / 2 - 66, 165, 132, 31, 16, '#09092dd6', '#4a3880', 1.3)
-  if (owned)
+  if (price) text(price, w / 2, 182, 21, '#ffffff', null)
+  else if (owned)
     text(
       equipped ? 'Equipped' : 'Owned',
       w / 2,
@@ -141,7 +154,7 @@ export function shopCard(
     ;(cost < 0 ? gem : coin)(w / 2 - half + 11, 181)
     text(label, w / 2 + 15, 182, 20, cost < 0 ? '#41f2ff' : '#ffd946', null)
   }
-  if (fresh)
+  if (badge)
     at(w - 28, 13, 1, -0.14, () => {
       box(
         -34,
@@ -153,7 +166,7 @@ export function shopCard(
         '#fface0',
         1.8,
       )
-      text('NEW', 0, 0.5, 17, 'white', '#b51e81', 2)
+      text(badge, 0, 0.5, 17, 'white', '#b51e81', 2)
     })
   if (active) tick(23, 23)
   c.restore()
@@ -307,7 +320,7 @@ export function createDiscShop({ user, button, el, choose }) {
         equipped: user.skin === n,
       },
       (cx, cy) => thumb(i, cx, cy, 74),
-      { time, seed: i, fresh: !old && i === 2 },
+      { time, seed: i, badge: !old && i === 2 && 'NEW' },
     )
   }
   function showcase() {

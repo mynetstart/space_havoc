@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { discId } from './public/discs.js'
 import { session, hub, identity } from './friends.js'
+import { redeem } from './redeem.js'
 export { Friends } from './friends.js'
 import { game, step, dt, empty, clamp, names } from './public/game.js'
 
@@ -9,10 +10,13 @@ export default {
     const url = new URL(req.url)
     const quick = url.pathname === '/quick'
     const friends = url.pathname === '/friends'
-    if (url.pathname === '/friends/session') {
+    const post = { '/friends/session': session, '/redeem': redeem }[
+      url.pathname
+    ]
+    if (post) {
       if (req.method !== 'POST' || req.headers.get('Origin') !== url.origin)
         return new Response('Invalid request', { status: 403 })
-      return session(req)
+      return post(req, env)
     }
     if (!friends && !quick && !url.pathname.startsWith('/room/'))
       return env.ASSETS.fetch(req)
