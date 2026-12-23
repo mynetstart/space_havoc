@@ -21,7 +21,7 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 - **Hos** — Pilih Friends → Create Room, pilih alien dan arena, kemudian tekan Create Room. Kongsi kod enam aksara atau gunakan Copy link. Tunggu rakan masuk sebelum menekan Start.
 - **Rakan** — Buka pautan jemputan atau pilih Friends → Join Room. Pilih alien, tekan Ready dan sahkan kod bilik.
 - **Telefon** — Gunakan joystick maya, Throw untuk menyasarkan lawan terdekat, dan Dash untuk mengelak. Tekan ikon emote di sebelah kanan.
-- **Desktop** — Gerak dengan WASD atau anak panah. Tekan Space untuk sasaran automatik atau klik arena untuk membidik. Tahan untuk melontar berulang kali. Shift mengaktifkan dash, E memaparkan emote dan Esc membuka menu. Kekunci ditunjukkan pada butang. Joystick hanya muncul pada peranti sentuh.
+- **Desktop** — Gerak dengan WASD atau anak panah. Tekan Space untuk sasaran automatik atau klik arena untuk membidik. Tahan untuk melontar berulang kali. Shift mengaktifkan dash, E memaparkan emote dan Esc membuka menu. Joystick hanya muncul pada peranti sentuh.
 - Cakera perlu kembali sebelum lontaran seterusnya. Bergerak ke arah cakera untuk menangkapnya lebih awal. Klik terus pada sasaran, kerana lengkungan cakera sudah diambil kira.
 - **Sasaran automatik** — Kurungan kuning menandakan lawan terdekat yang berada dalam jarak dan tidak terlindung. Lontaran automatik menjangka pergerakannya.
 - **Amaran** — Anak panah merah menunjukkan arah cakera lawan yang sedang menuju ke arah anda. Senarai KO dipaparkan di bawah radar.
@@ -108,7 +108,7 @@ Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimp
 
 ## Antara muka dan fon
 
-- Susun atur berada dalam kawasan selamat 1280 × 720 di tengah skrin. Kanvas bersambung melepasi kawasan itu sehingga ke tepi paparan, jadi skrin lebih lebar atau lebih tinggi nampak lebih banyak latar dan arena. Gunakan `bleed` dan `shade()` dalam `public/art.js` untuk lukisan yang perlu menutup seluruh skrin.
+- Susun atur berada dalam kawasan selamat 1280 × 720 di tengah skrin. Kanvas bersambung melepasi kawasan itu sehingga ke tepi paparan, jadi skrin lebih lebar atau lebih tinggi nampak lebih banyak latar dan arena. Pelayar boleh membuang isi semua kanvas, contohnya apabila telefon menukar aplikasi. Cipta lukisan simpanan melalui `layer()` dan daftarkannya dengan `onWipe()` dalam `public/layers.js` supaya ia dilukis semula. Gunakan `bleed` dan `shade()` dalam `public/art.js` untuk lukisan yang perlu menutup seluruh skrin.
 - Tajuk, butang dan nombor menggunakan Lilita One. Teks kecil menggunakan Fredoka. Kedua-dua fon disimpan dalam `public/fonts` di bawah lesen SIL Open Font License 1.1 dan salinan lesen disertakan.
 - Warna butang ditetapkan melalui empat pemboleh ubah CSS dalam `public/style.css`. Ikon butang ialah SVG dalam `public/app.js`. Syiling, permata dan emote dilukis dalam `public/art.js`.
 - `shopCard()` dalam `public/disc-shop.js` melukis kad untuk tab Aliens, Emotes dan Top Up serta kad Disc Skins.

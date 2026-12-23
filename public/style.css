@@ -347,18 +347,6 @@ input::placeholder {
   transform: scale(0.93);
   opacity: 1;
 }
-kbd {
-  position: absolute;
-  bottom: -0.7cqw;
-  padding: 0.35cqw 0.7cqw 0.4cqw;
-  font: 600 1.35cqw/1 var(--body);
-  letter-spacing: 0;
-  color: #0d1238;
-  background: white;
-  border: 0.18cqw solid var(--ink);
-  border-radius: 0.6cqw;
-  text-shadow: none;
-}
 
 /* Home */
 .profile {
@@ -530,8 +518,7 @@ body.reduced .quick::after {
   box-shadow: 0 0.4cqw 2cqw #05041ccc;
   overflow: hidden;
 }
-#invitation canvas {
-  position: static;
+#invitation img {
   width: 6cqw;
   height: 5cqw;
 }

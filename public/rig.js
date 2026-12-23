@@ -1,17 +1,18 @@
 import { colors } from './game.js'
+import { layer, onWipe } from './layers.js'
 
 // Matcaps bake a key, a cool edge light and bounced violet light into
 // reusable spheres. All the articulated parts share the same small cache.
 const materials = new Map()
+onWipe(() => materials.clear())
 const suit = '#f5fbff',
   rubber = '#373676',
   glass = '#191644'
 function surface(hex) {
   if (materials.has(hex)) return materials.get(hex)
   const size = hex === suit || hex === rubber || hex === glass ? 144 : 288
-  const layer = document.createElement('canvas')
-  layer.width = layer.height = size
-  const c = layer.getContext('2d'),
+  const sphere = layer(size, size)
+  const c = sphere.getContext('2d'),
     rgba = c.createImageData(size, size)
   const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
   for (let j = 0; j < size; j++)
@@ -44,8 +45,8 @@ function surface(hex) {
       rgba.data[k + 3] = 255 * Math.min(1, (1 - d) * size * 0.25)
     }
   c.putImageData(rgba, 0, 0)
-  materials.set(hex, layer)
-  return layer
+  materials.set(hex, sphere)
+  return sphere
 }
 export function actor(c, id, x, y, size, pose, t, portrait, action) {
   const hue = colors[id],

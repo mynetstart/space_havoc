@@ -36,6 +36,7 @@ import {
   podium,
   floor,
   battlefield,
+  beginFrame,
   text,
   star,
   hangar,
@@ -232,7 +233,7 @@ const costs = [[0, 0, 0, 0, 900, -75], discCosts, [0, 250, 300]]
 const fields = ['alien', 'skin', 'emoji']
 const playerName = () => user.name || names[user.alien]
 const toast = (s) => social.message(s)
-// Touch gets a joystick. A mouse and keyboard get key hints instead.
+// Touch gets a joystick and larger buttons.
 const touch = window.matchMedia('(any-pointer: coarse)').matches
 function el(tag, label, x, y, w, h, cls = '', size = 30) {
   const b = document.createElement(tag)
@@ -560,9 +561,9 @@ function show(s) {
     })
   } else if (s === 'settings') {
     back(home)
-    const input = field(user.name, 'Player name', 440, 196, 400, 12)
-    soundToggle(316, 305, 316)
-    toggle('effects', 'Effects', 648, 305, 316, user.motion, (on) => {
+    const input = field(user.name, 'Player name', 440, 252, 400, 12)
+    soundToggle(316, 362, 316)
+    toggle('effects', 'Effects', 648, 362, 316, user.motion, (on) => {
       user.motion = on
       document.body.classList.toggle('reduced', !on)
     })
@@ -571,7 +572,7 @@ function show(s) {
       save()
       home()
     }
-    button('Save', 490, 560, 300, 80, submit, 'lime', 38)
+    button('Save', 490, 474, 300, 82, submit, 'lime', 38)
     input.onkeydown = (e) => {
       if (e.key === 'Enter') submit()
     }
@@ -900,12 +901,6 @@ function finish() {
 
 const pauseButton = () =>
   iconButton('pause', 'Menu', 1167, 20, 88, 70, pause, '', 34)
-function keyHint(b, label) {
-  if (touch) return
-  const key = document.createElement('kbd')
-  key.textContent = label
-  b.append(key)
-}
 function controls() {
   pauseButton()
   if (touch) joystick()
@@ -918,7 +913,6 @@ function controls() {
   )
   fire.id = 'fire'
   icon(fire, 'throw')
-  keyHint(fire, 'Space')
   fire.onpointerdown = (e) => {
     fire.setPointerCapture(e.pointerId)
     touchFire = true
@@ -936,22 +930,18 @@ function controls() {
   )
   dash.id = 'dash'
   icon(dash, 'dash')
-  keyHint(dash, 'Shift')
-  keyHint(
-    iconButton(
-      'emote' + user.emoji,
-      'Emote',
-      1171,
-      106,
-      80,
-      80,
-      () => {
-        move.emote = true
-      },
-      'round',
-      36,
-    ),
-    'E',
+  iconButton(
+    'emote' + user.emoji,
+    'Emote',
+    1171,
+    106,
+    80,
+    80,
+    () => {
+      move.emote = true
+    },
+    'round',
+    36,
   )
 }
 function joystick() {
@@ -1278,6 +1268,9 @@ function renderBattle(t, elapsed) {
   }
 }
 function draw(time) {
+  // Ask for the next frame first, so one failed frame cannot stop the game.
+  requestAnimationFrame(draw)
+  if (!beginFrame()) return
   const t = time / 1000,
     elapsed = Math.min(t - last || 0, 0.15)
   last = t
@@ -1304,33 +1297,8 @@ function draw(time) {
     alien(user.alien, 57, 59, 0.31, 0, t, true)
   } else if (page === 'settings') {
     title('SETTINGS')
-    card(270, 109, 740, 556, '#937eff')
-    text('Player name', 640, 164, 26, cyan)
-    box(316, 396, 648, 138, 24, '#0a0c30', '#453f96', 2.5)
-    const keycap = (label, x, y) => {
-      const w = Math.max(48, textWidth(label, 26) + 30)
-      box(x - w / 2, y - 22, w, 50, 12, '#8f8bd0', navyColor, 3)
-      box(x - w / 2, y - 25, w, 44, 12, '#f4f2ff', navyColor, 3)
-      text(label, x, y - 2, 26, navyColor, null)
-    }
-    const guide = touch
-      ? [
-          ['Joystick', 'Move'],
-          ['Throw', 'Auto-aims'],
-          ['Dash', 'Dodge discs'],
-        ]
-      : [
-          ['WASD', 'Move'],
-          ['Space', 'Throw'],
-          ['Shift', 'Dash'],
-          ['E', 'Emote'],
-          ['Esc', 'Menu'],
-        ]
-    guide.forEach(([key, use], i) => {
-      const x = 316 + (648 * (i + 0.5)) / guide.length
-      keycap(key, x, 447)
-      text(use, x, 502, 21, '#d6d2ff', null)
-    })
+    card(270, 165, 740, 430, '#937eff')
+    text('Player name', 640, 220, 26, cyan)
   } else if (page === 'mode' || page === 'invite') {
     social.draw(t, wave, code)
   } else if (page === 'aliens') {
@@ -1574,16 +1542,7 @@ function draw(time) {
         { time: t, seed: i },
       )
     })
-    if (tab === 2)
-      text(
-        touch
-          ? 'Tap the emote button during a match'
-          : 'Press E during a match to show it off',
-        883,
-        478,
-        23,
-        '#d6d2ff',
-      )
+    if (tab === 2) text('Show it off during a match', 883, 478, 23, '#d6d2ff')
   } else if (page === 'battle') {
     renderBattle(t, elapsed)
   } else if (page === 'results') {
@@ -1651,7 +1610,6 @@ function draw(time) {
     coin(914 + wide / 2 - textWidth(earned, 34) - 24, 531, 1.35)
     text(earned, 914 + wide / 2, 532, 34, gold, navyColor, 5, 'right')
   }
-  requestAnimationFrame(draw)
 }
 const navyColor = '#0a1136'
 const invite = new URLSearchParams(location.search).get('room')

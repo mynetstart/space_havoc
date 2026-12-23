@@ -1,3 +1,4 @@
+import { layer, onWipe } from './layers.js'
 import { remixes as SKINS } from './discs.js'
 // Project the raised body and its independent moving parts onto a tilted plane.
 // Radii use 100 as one cosmetic. Z points out of the disc.
@@ -610,6 +611,7 @@ export function sculpt(
 // At arena scale use a fixed pool of small transparent frames instead of
 // rebuilding every facet of all four projectiles on every animation frame.
 const frames = new Map()
+onWipe(() => frames.clear())
 export function drawRemix(c, id, x, y, r, t, bank) {
   if (r > 50) {
     sculpt(c, id, x, y, r, t, t * 1.5, 0.61, bank, 1)
@@ -620,8 +622,7 @@ export function drawRemix(c, id, x, y, r, t, bank) {
     key = id * count + frame
   let sprite = frames.get(key)
   if (!sprite) {
-    sprite = document.createElement('canvas')
-    sprite.width = sprite.height = 144
+    sprite = layer(144, 144)
     sculpt(
       sprite.getContext('2d'),
       id,

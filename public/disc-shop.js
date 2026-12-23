@@ -25,6 +25,7 @@ import {
   balanceFor,
 } from './discs.js'
 import { flare, sculpt, glow } from './forge.js'
+import { layer, onWipe } from './layers.js'
 
 const { PI, sin } = Math,
   TAU = 2 * PI
@@ -281,15 +282,14 @@ export function createDiscShop({ user, button, el, choose }) {
     })
   }
   const renders = new Map()
+  onWipe(() => renders.clear())
   function thumb(i, x, y, r) {
     if (old) {
       disc(x, y, r / 78, i + 1, 0.2, -0.34)
       return
     }
     if (!renders.has(i)) {
-      const buf = document.createElement('canvas')
-      buf.width = 406
-      buf.height = 326
+      const buf = layer(406, 326)
       sculpt(
         buf.getContext('2d'),
         i,

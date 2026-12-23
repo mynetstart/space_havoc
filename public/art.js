@@ -1,5 +1,6 @@
 import { firstRemix, remixes, isRemix } from './discs.js'
 import { drawRemix, remixTrail, flare } from './forge.js'
+import { layer, onWipe, wipe, release } from './layers.js'
 import { actor } from './rig.js'
 import { universe } from './space.js'
 import {
@@ -23,6 +24,7 @@ export let c = canvas.getContext('2d', { alpha: false })
 // Layout stays inside a 1280 × 720 safe area. On wider or taller screens the
 // canvas continues past it, so the scene reaches the edges of the display.
 export const bleed = { x: 0, y: 0 }
+let ratio = 1
 function resizeCanvas() {
   const stage = canvas.parentElement
   const unit = stage.clientWidth / 1280
@@ -36,15 +38,21 @@ function resizeCanvas() {
     width: width / 12.8 + '%',
     height: height / 7.2 + '%',
   })
-  const ratio = clamp(unit * (window.devicePixelRatio || 1), 1, 1.5)
+  ratio = clamp(unit * (window.devicePixelRatio || 1), 1, 1.5)
   const w = Math.round(width * ratio),
     h = Math.round(height * ratio)
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w
     canvas.height = h
   }
-  c.setTransform(ratio, 0, 0, ratio, bleed.x * ratio, bleed.y * ratio)
 }
+// A canvas that lost its pixels also forgets its scale, so set it every frame.
+export function beginFrame() {
+  if (c.isContextLost?.()) return false
+  c.setTransform(ratio, 0, 0, ratio, bleed.x * ratio, bleed.y * ratio)
+  return true
+}
+canvas.addEventListener('contextrestored', wipe)
 // Dim everything, including the area outside the layout.
 export function shade(color) {
   c.fillStyle = color
@@ -263,6 +271,7 @@ export function tag(label, x, y, color, ink = navy, size = 17) {
 // Portraits have fixed poses. Rasterize them at a higher resolution
 // than the largest tile, then reuse them for the HUD, results and radar.
 const portraits = []
+onWipe(() => (portraits.length = 0))
 export function alien(
   id,
   x,
@@ -284,21 +293,18 @@ export function alien(
 }
 function headshot(id) {
   if (!portraits[id]) {
-    const portrait = document.createElement('canvas')
-    portrait.width = 288
-    portrait.height = 240
+    const portrait = layer(288, 240)
     actor(portrait.getContext('2d'), id, 144, 147, 1.5, 0, 0, true, {})
     portraits[id] = portrait
   }
   return portraits[id]
 }
-// A standalone copy for markup outside the canvas.
+// A picture for markup outside the canvas.
 export function portrait(id) {
-  const copy = document.createElement('canvas')
-  copy.width = 288
-  copy.height = 240
-  copy.getContext('2d').drawImage(headshot(id), 0, 0)
-  return copy
+  const picture = new Image()
+  picture.alt = ''
+  picture.src = headshot(id).toDataURL()
+  return picture
 }
 export const skinColors = [
   '#24ebff',
@@ -444,6 +450,7 @@ export function podium(x, y, s, color = '#39edff') {
   })
 }
 let emblem
+onWipe(() => (emblem = null))
 // Canvas text does not wait for web fonts, and the logo is only drawn once.
 Promise.all(
   ['40px "Lilita One"', '600 20px Fredoka'].map((f) => document.fonts.load(f)),
@@ -453,9 +460,7 @@ Promise.all(
 )
 export function logo(x, y, s) {
   if (!emblem) {
-    emblem = document.createElement('canvas')
-    emblem.width = 1152
-    emblem.height = 486
+    emblem = layer(1152, 486)
     const main = c
     c = emblem.getContext('2d')
     c.lineJoin = 'round'
@@ -503,12 +508,19 @@ function buildLogo(x, y, s) {
 // Bake the unchanging deck once per arena. Moving hazards and characters
 // remain independent so the camera can track without repainting every tile.
 const decks = []
+onWipe(() => (decks.length = 0))
+// One deck uses about 13 MB. During a match only its own arena is needed.
+function keepDeck(arena) {
+  decks.forEach((deck, i) => {
+    if (i === arena) return
+    release(deck)
+    delete decks[i]
+  })
+}
 const neon = ['#26deff', '#ffac46', '#e27aff', '#58ffaf']
 function bake(arena) {
-  const deck = document.createElement('canvas')
   const quality = 1.7
-  deck.width = 1280 * quality
-  deck.height = 880 * quality
+  const deck = layer(1280 * quality, 880 * quality)
   const main = c
   c = deck.getContext('2d')
   c.scale(quality, quality)
@@ -1172,6 +1184,7 @@ function warning(g, me, t) {
   })
 }
 export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
+  keepDeck(g.arena)
   const hero = g.ps[focus] || g.ps[me]
   const factor = 1 - Math.exp(-elapsed * 8)
   const approach = clamp((g.t + 1.65) / 1.25, 0, 1)

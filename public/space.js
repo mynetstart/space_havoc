@@ -1,8 +1,11 @@
+import { layer as canvas, onWipe, verify } from './layers.js'
+
 // A seeded, layered star field. Only the nearest layers follow the camera.
 let seed = 831
 const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 const noise = new Float32Array(65536)
 for (let i = 0; i < noise.length; i++) noise[i] = random()
+const start = seed
 function cloud(x, y) {
   const a = Math.floor(x),
     b = Math.floor(y)
@@ -19,12 +22,7 @@ function cloud(x, y) {
     v * ((1 - u) * noise[k + l] + u * noise[k + r])
   )
 }
-const layer = (w, h) => {
-  const el = document.createElement('canvas')
-  el.width = w
-  el.height = h
-  return el.getContext('2d')
-}
+const layer = (w, h) => canvas(w, h).getContext('2d')
 function glow(c, x, y, r, col) {
   const g = c.createRadialGradient(x, y, 0, x, y, r)
   g.addColorStop(0, col)
@@ -187,14 +185,26 @@ function rock(c, x, y, r, a) {
   facet([G, Q, F], '#19123b')
   c.restore()
 }
-const far = stars(),
-  giant = planet(false),
-  moon = planet(true),
+let far, giant, moon, edge
+// The seed restarts so a repainted sky looks the same as before.
+function paint() {
+  seed = start
+  far = stars()
+  giant = planet(false)
+  moon = planet(true)
   edge = horizon()
+}
+onWipe(() => (far = null))
+document.addEventListener(
+  'visibilitychange',
+  () => document.hidden || verify(far),
+)
+window.addEventListener('pageshow', () => verify(far))
 export function universe(c, t, view, home, full) {
   const x = view?.x || 0,
     y = view?.y || 0,
     k = full ? t : 0
+  if (!far) paint()
   c.drawImage(far, -80 - x * 0.024, -60 - y * 0.024)
   function orbit(img, xx, yy, s, a) {
     c.save()
