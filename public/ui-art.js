@@ -11,7 +11,6 @@ import {
   podium,
   alien,
   logo,
-  disc,
   still,
 } from './art.js'
 const ink = '#070d2b',
@@ -312,12 +311,16 @@ export function rotateScene(id, skin, t, crew = false) {
       const y = 419 + d * 10 * Math.sin(t * 2)
       alien(other, 640 + d * 361, y, 1.21, 0.72, t + d, false, {
         yaw: -0.3 * d,
+        side: d,
+        skin: d < 0 ? 0 : 3,
+        radius: 51,
       })
-      disc(640 + d * 497, y + 12, 1.03, d < 0 ? 0 : 3, t, -d * 0.34)
     }
   }
-  alien(id, 638, 401 + 8 * Math.sin(t * 1.85), 1.94, 0.6, t)
-  disc(839, 457, 1.18, skin, t)
+  alien(id, 638, 401 + 4 * Math.sin(t * 1.85), 1.94, 0.4, t, false, {
+    skin,
+    radius: 47,
+  })
 }
 export function scoreStrip(
   g,

@@ -2,6 +2,7 @@ import { tr } from './ui-copy.js'
 import { firstRemix, remixes, isRemix } from './discs.js'
 import { drawRemix, remixTrail, flare } from './forge.js'
 import { layer, onWipe, wipe, release } from './layers.js'
+import { advancePose, handoff } from './motion.js'
 import { actor, tilt } from './rig.js'
 import { slice, play as playSlice, drawPools, drawSlice } from './slice.js'
 import { universe } from './space.js'
@@ -368,7 +369,25 @@ export function alien(
   face = false,
   action = {},
 ) {
-  if (!face) return actor(c, id, x, y, scale, pose, t, false, action)
+  if (!face) {
+    // This callback runs between the palm and the fingers in the local rig.
+    if (action.skin != null) {
+      const radius = action.radius ?? 40
+      action.grip = (hx, hy, d, angle) => {
+        const along = radius * 0.56
+        const up = action.toss ?? 0
+        disc(
+          hx + d * along * Math.cos(angle) + up * (d * 94 - hx),
+          hy - 5 + d * along * Math.sin(angle) - up * 83,
+          radius / 78,
+          action.skin,
+          t,
+          angle + up * 0.54,
+        )
+      }
+    }
+    return actor(c, id, x, y, scale, pose, t, false, action)
+  }
   c.drawImage(
     headshot(id),
     x - 96 * scale,
@@ -1116,17 +1135,19 @@ export function hangar(t, id, skin, motion) {
     at(640 + d * 331, 307 - bob * d, 1, d * 0.125, () => {
       c.scale(d, 1)
       alien(d === 1 ? right : left, 0, 0, 1.13, 0.79, t + d, false, {
-        yaw: -0.31 + swing * 0.085,
-        cast: 0.65,
+        yaw: -0.26 + swing * 0.085,
+        skin: d < 0 ? 0 : 3,
+        radius: 57,
+        calm: !motion,
       })
     })
-    disc(x, y, 1.03, d < 0 ? 0 : 3, t, -d * 0.37)
   }
-  alien(id, 640, 327 + bob * 0.39, 1.305, 0.26, t, false, {
+  alien(id, 640, 327 + bob * 0.18, 1.305, 0.26, t, false, {
     yaw: 0.18 + swing * 0.25,
-    cast: 0.46,
+    skin,
+    radius: 46,
+    calm: !motion,
   })
-  disc(765 + swing * 10, 361 + bob, 0.84, skin, t, -0.26 + swing * 0.08)
   if (motion)
     for (let j = 0; j < 27; j++) {
       const d = (t * 0.42 + j * 0.37) % 1
@@ -1329,7 +1350,10 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
   for (const e of [...fresh, ...(g.local || [])]) {
     const col = colors[g.ps[e.by < 0 ? e.who : e.by].alien]
     if (e.type === 'throw') view.runners[e.who].cast = 1
-    if (e.type === 'catch' && e.who === me) view.catchPulse = 1
+    if (e.type === 'catch') {
+      view.runners[e.who].receive = 1
+      if (e.who === me) view.catchPulse = 1
+    }
     if (e.type === 'hit') {
       if (e.by >= 0) view.runners[e.by].score = 1
       if (e.who === me || e.by === me) view.shake = e.by === me ? 4 : 7
@@ -1386,13 +1410,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
         if (r.slice) drawSlice(c, r.slice, t)
         continue
       }
-      const travel = Math.hypot((r.x ?? p.x) - p.x, (r.y ?? p.y) - p.y)
-      r.x = p.x
-      r.y = p.y
-      r.run +=
-        ((travel > 0.4 && travel < 110 ? 1 : 0) - r.run) *
-        Math.min(1, elapsed * 14)
-      r.cast = Math.max(0, r.cast - elapsed * 3.6)
+      const pose = advancePose(r, p, elapsed, motion)
       r.score = Math.max(0, r.score - elapsed * 1.8)
       r.after = r.after.filter((a) => t - a.t < 0.21)
       if (!inView(view, p, 170)) continue
@@ -1407,8 +1425,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       oval(p.x + 12, p.y + 9, 43, 21, '#03051b51')
       oval(p.x + 6, p.y + 6, 35, 16, '#03051b91')
       oval(p.x, p.y + 3, 42, 21, '#06092187', col, i === me ? 4 : 2)
-      r.yaw =
-        (r.yaw ?? 0) + (p.dx * 0.59 - (r.yaw ?? 0)) * Math.min(1, elapsed * 10)
+
       if (i === me && motion && view.catchPulse) {
         const k = view.catchPulse
         oval(
@@ -1428,37 +1445,29 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       if (p.power || p.boost)
         aura(p.x, p.y - 30, 76, p.power ? '#baff3487' : col + '88')
       if (p.mega) aura(p.x, p.y - 30, 76, pickupInfo.mega.color + '87')
-      const bounce = r.run * 7 * Math.abs(Math.sin(t * 15))
-      if (!p.disc && p.cool <= 0 && i === focus) {
-        const right = p.dx >= 0 ? 1 : -1
-        disc(
-          p.x + right * 39,
-          p.y - 36 - bounce,
-          p.mega ? 0.32 : 0.211,
-          p.skin,
-          t,
-          -0.31 * right,
-        )
+      const size = 0.464
+      const radius = p.mega ? 55 : 39
+      // Record the same anchor used to paint the palm. The projectile can
+      // then leave from the hand and settle back into it without a jump.
+      if (!p.disc) pose.skin = p.skin
+      pose.radius = radius
+      if (!p.disc || pose.reach > 0) {
+        pose.track = (x, y, d, angle) => {
+          const along = d * radius * 0.56
+          r.grip = {
+            x: (x + along * Math.cos(angle)) * size,
+            y: -56 + ((y - 5 + along * Math.sin(angle)) * size) / tilt,
+          }
+        }
       }
       at(
         p.x,
-        p.y - 56 - bounce,
+        p.y - 56,
         1,
-        p.stun
-          ? Math.sin(t * 55) * 0.18
-          : p.boost
-            ? p.dx * 0.47
-            : r.run * p.dx * 0.09,
+        motion && p.stun ? Math.sin(t * 55) * 0.14 : 0,
         () => {
           c.scale(1, 1 / tilt)
-          alien(p.alien, 0, 0, 0.464, 0.18, t, false, {
-            cast: r.cast,
-            run: r.run,
-            yaw: r.yaw,
-            look: p.dx * 3,
-            pitch: 0.095 + p.dy * 0.11,
-            stun: p.stun,
-          })
+          alien(p.alien, 0, 0, size, 0.15, t, false, pose)
         },
       )
       if (p.shield) {
@@ -1514,7 +1523,7 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     }
     g.ps.forEach((p, i) => {
       const a = view.runners[i].samples,
-        d = p.disc,
+        d = p.disc && motion ? handoff(p, view.runners[i]) : p.disc,
         col = (p.skin && skinColors[p.skin]) || colors[p.alien]
       if (!d) {
         a.length = 0

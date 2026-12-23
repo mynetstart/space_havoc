@@ -41,10 +41,18 @@ async function open(path, cookie) {
   await until(() => ws.readyState === 1, 'socket ' + path)
   return ws
 }
-async function profile(cookie, name) {
+async function profile(cookie, name, roster = 9) {
   const ws = await open('/friends', cookie)
   ws.status = (status) =>
-    ws.send(JSON.stringify({ type: 'profile', name, alien: 1, status }))
+    ws.send(
+      JSON.stringify({
+        type: 'profile',
+        name,
+        alien: name === 'Pilot A' ? 8 : 6,
+        roster,
+        status,
+      }),
+    )
   ws.status('Online')
   await until(() => ws.contacts, 'initial contacts')
   ws.id = ws.contacts.id
@@ -92,7 +100,10 @@ try {
     () => a.find(b)?.status === 'Online' && other.find(a)?.status === 'Online',
     'online friends',
   )
-  const duplicate = await profile(bKey, 'Pilot B')
+  assert.equal(other.find(a).alien, 8)
+  assert.equal(a.find(other).alien, 6)
+  const duplicate = await profile(bKey, 'Pilot B', null)
+  assert.equal(duplicate.find(a).alien, 0)
   other.close()
   await wait(450)
   assert.equal(a.find(b).status, 'Online')

@@ -13,9 +13,17 @@ import {
 import { createDiscShop, shopCard, shopTitle } from './disc-shop.js'
 import { createTopUp } from './top-up.js'
 import { createFriends } from './social.js'
+import { previewMotion } from './motion.js'
 import { sceneTime } from './slice.js'
 import { createNet, protocol } from './net.js'
-import { side, columns, stand, shelf } from './layout.js'
+import {
+  side,
+  columns,
+  stand,
+  shelf,
+  alienCell as cell,
+  alienShelf,
+} from './layout.js'
 import {
   canFill,
   fill,
@@ -50,7 +58,6 @@ import {
   at,
   alien,
   logo,
-  disc,
   podium,
   portrait,
   dropStills,
@@ -198,7 +205,7 @@ function place(x, y, own = false) {
   }
 }
 // Every alien has its own voice.
-const voices = [1.12, 1.26, 1.2, 0.84, 0.96, 1.05]
+const voices = [1.12, 1.26, 1.2, 0.84, 0.96, 1.05, 1.16, 0.76, 1.32]
 function cue(e) {
   const mine = e.by === me,
     own = e.who === me || mine
@@ -339,7 +346,11 @@ function openTopUp() {
   show('shop')
 }
 const reactions = () => [tr('Heart'), tr('Star'), tr('Hey!')]
-const costs = [[0, 0, 0, 0, 900, -75], discCosts, [0, 250, 300]]
+const costs = [
+  [0, 0, 0, 0, 900, -75, 2500, 5000, -200],
+  discCosts,
+  [0, 250, 300],
+]
 const fields = ['alien', 'skin', 'emoji']
 const playerName = () => user.name || names[user.alien]
 const toast = (s) => social.message(s)
@@ -487,8 +498,14 @@ function counters() {
 let turn = 0,
   dragId = null,
   returnAfter = 0
+// A short running cycle lets players inspect the gait before unlocking.
+let previewStart = 0
+function preview(id, t) {
+  const moving = user.motion && (page !== 'aliens' || dragId === null)
+  return previewMotion(id, t - previewStart, moving)
+}
 function turntable() {
-  const area = el('div', '', 409, 130, 446, 471, 'turntable')
+  const area = el('div', '', 450, 130, 408, 471, 'turntable')
   area.setAttribute('role', 'slider')
   area.setAttribute('aria-label', tr('Turn alien'))
   area.setAttribute('aria-valuemin', '-36')
@@ -578,9 +595,10 @@ function shelves() {
     costs[tab].forEach((_, i) => {
       tile(
         (tab === 0 ? names : reactions())[i],
-        ...shelf(i, tab === 2 ? 224 : 126),
+        ...(tab === 0 ? alienShelf(i) : shelf(i, 224)),
         i === item,
         () => {
+          previewStart = performance.now() / 1000
           item = i
           show('shop')
         },
@@ -735,6 +753,7 @@ function show(s) {
   }
   if (page !== s) {
     entered = performance.now() / 1000
+    previewStart = entered
     pageMotion?.cancel()
     if (user.motion && s !== 'battle') {
       pageMotion = ui.animate(
@@ -869,33 +888,38 @@ function show(s) {
   } else if (s === 'aliens') {
     back(() => show(prev))
     turntable()
-    for (let i = 0; i < 6; i++) {
-      const owned = user.owned.includes('a' + i)
-      tile(names[i], ...cell(i), i === pick, () => {
-        if (owned) {
-          pick = i
-          show('aliens')
-        } else {
-          tab = 0
-          item = i
-          show('shop')
-        }
+    names.forEach((name, i) => {
+      tile(name, ...cell(i), i === pick, () => {
+        previewStart = performance.now() / 1000
+        pick = i
+        show('aliens')
       })
-    }
+    })
+    const owned = user.owned.includes('a' + pick)
     button(
-      prev === 'home' ? tr('Select') : tr('Ready'),
+      !owned
+        ? tr('View in shop')
+        : prev === 'home'
+          ? tr('Select')
+          : tr('Ready'),
       about().x + 24,
       434,
       about().w - 48,
       92,
       () => {
+        if (!user.owned.includes('a' + pick)) {
+          tab = 0
+          item = pick
+          show('shop')
+          return
+        }
         user.alien = pick
         save()
         if (prev === 'home') home()
         else show(mode === 'join' ? 'join' : 'arena')
       },
-      'lime',
-      46,
+      owned ? 'lime' : 'aqua',
+      owned ? 46 : 34,
     )
   } else if (s === 'arena') {
     back(() => show('aliens'))
@@ -1014,7 +1038,7 @@ function show(s) {
         84,
         () => {
           tab = i
-          item = i === 1 ? user.skin || 1 : 0
+          item = i === 1 ? user.skin || 1 : i === 0 ? user.alien : 0
           show('shop')
         },
         tab === i ? 'segment aqua' : 'segment',
@@ -1088,15 +1112,6 @@ function show(s) {
   if (s !== 'battle') social.screen(s)
 }
 // Places that the buttons above and the art below share.
-function cell(i) {
-  const w = 163 + side.left * 0.25
-  return [
-    39 - side.left + (i % 2) * (w + 17),
-    135 + Math.floor(i / 2) * 178,
-    w,
-    159,
-  ]
-}
 const about = () => ({ x: 865 + side.right * 0.6, w: 376 + side.right * 0.4 })
 const standings = () => ({
   x: 598 - side.left * 0.3,
@@ -1700,44 +1715,55 @@ function draw(time) {
         cost = costs[0][i]
       const owned = user.owned.includes('a' + i)
       card(x, y, w, h, colors[i], pick === i)
-      c.save()
-      c.globalAlpha = owned ? 1 : 0.45
-      alien(i, mid, y + 72, i === pick ? 0.8 : 0.74, 0, t, true)
-      c.restore()
-      if (owned) text(n, mid, y + 134, 26, pick === i ? lime : '#fff')
-      else {
-        const label = amount(cost),
-          half = (textWidth(label, 23) + 30) / 2
-        box(mid - half - 14, y + 115, half * 2 + 28, 36, 18, navyColor)
-        ;(cost < 0 ? gem : coin)(mid - half + 11, y + 133)
-        text(label, mid + 14, y + 134, 23, cost < 0 ? cyan : gold, null)
+      const selected = pick === i
+      alien(i, mid, y + 62, selected ? 0.655 : 0.61, 0, t, true)
+      text(n, mid, y + (owned ? 132 : 110), 25, selected ? lime : '#fff')
+      if (!owned) {
+        const label = amount(cost)
+        const half = (textWidth(label, 22) + 29) / 2
+        box(mid - half - 10, y + 128, half * 2 + 20, 33, 16, navyColor)
+        ;(cost < 0 ? gem : coin)(mid - half + 11, y + 144, 0.96)
+        text(label, mid + 14, y + 145, 22, cost < 0 ? cyan : gold, null)
       }
-      if (user.alien === i && pick !== i)
-        tag(tr('IN USE'), x + w - 42, y + 5, cyan)
+      if (user.alien === i && !selected)
+        tag(tr('IN USE'), mid, y + 4, cyan, navyColor, 18)
     })
-    stageLights(632, 358, colors[pick], user.motion ? t : 0, 1.04)
-    podium(632, 523, 0.53, colors[pick])
+    stageLights(653, 358, colors[pick], user.motion ? t : 0, 0.98)
+    podium(653, 523, 0.48, colors[pick])
     if (dragId === null && time > returnAfter) {
       const idle = user.motion ? 0.39 * Math.sin(t * 1.1) : 0
       turn += (idle - turn) * Math.min(1, elapsed * 5)
     }
     const yaw = turn
-    text(tr('Drag to turn'), 632, 632, 23, '#c9d6ff')
+    text(tr('Drag to turn'), 653, 632, 23, '#c9d6ff')
     for (const d of [-1, 1]) {
       c.beginPath()
-      c.moveTo(632 + d * 111, 625)
-      c.lineTo(632 + d * 119, 632)
-      c.lineTo(632 + d * 111, 639)
+      c.moveTo(653 + d * 111, 625)
+      c.lineTo(653 + d * 119, 632)
+      c.lineTo(653 + d * 111, 639)
       c.lineWidth = 3
       c.strokeStyle = '#c9d6ff'
       c.stroke()
     }
-    alien(pick, 632, 358 + wave, 1.57, 0.32, t, false, { yaw, cast: 0.4 })
-    disc(768 + yaw * 25, 397 + wave, 0.76, user.skin, t)
+    alien(pick, 653, 367, 1.46, 0.28, t, false, {
+      yaw,
+      skin: user.skin,
+      radius: 40,
+      ...preview(pick, t),
+    })
     const { x: from, w: wide } = about(),
       mid = from + wide / 2
     card(from, 162, wide, 387, colors[pick])
-    text('0' + (pick + 1) + '  /  06', mid, 202, 23, '#b8b2f5', null)
+    text(
+      String(pick + 1).padStart(2, '0') +
+        '  /  ' +
+        String(names.length).padStart(2, '0'),
+      mid,
+      202,
+      23,
+      '#b8b2f5',
+      null,
+    )
     text(names[pick].toUpperCase(), mid, 270, 78, colors[pick], navyColor, 12)
     text(
       [
@@ -1747,6 +1773,9 @@ function draw(time) {
         tr('Triple trouble!'),
         tr('Hear me roar!'),
         tr('Moonshot!'),
+        tr('Go with the flow!'),
+        tr('Born in a volcano!'),
+        tr('Catch a falling star!'),
       ][pick],
       mid,
       342,
@@ -1896,7 +1925,12 @@ function draw(time) {
     const { x: middle } = stand()
     stageLights(middle, 349, tints[item], user.motion ? t : 0, 0.96)
     podium(middle, 478, 0.495, tints[item])
-    if (tab === 0) alien(item, middle, 350 + wave, 1.16, 0.3, t)
+    if (tab === 0)
+      alien(item, middle, 348, 1.23, 0.28, t, false, {
+        skin: user.skin,
+        radius: 43,
+        ...preview(item, t),
+      })
     else {
       alien(user.alien, middle - 33, 372 + wave, 0.98, 0.6, t)
       at(middle + 109, 236, 1, 0.05 * Math.sin(t * 3), () => {
@@ -1926,7 +1960,7 @@ function draw(time) {
     costs[tab].forEach((cost, i) => {
       shopCard(
         {
-          place: shelf(i, tab === 2 ? 224 : 126),
+          place: tab === 0 ? alienShelf(i) : shelf(i, 224),
           name: (tab === 0 ? names : reactions())[i],
           tone: tints[i],
           edge: '#ffffff',
@@ -1937,9 +1971,9 @@ function draw(time) {
         },
         (cx, cy) =>
           tab === 0
-            ? alien(i, cx, cy + 9, 0.74, 0, t, true)
+            ? alien(i, cx, cy + 6, 0.65, 0, t, true)
             : emote(i, cx, cy, 1.35),
-        { time: t, seed: i },
+        { time: t, seed: i, badge: tab === 0 && i >= 6 && tr('NEW') },
       )
     })
     if (tab === 2) {

@@ -90,6 +90,7 @@ export function createFriends({
     if (ws?.readyState !== WebSocket.OPEN) return
     const body = JSON.stringify({
       type: 'profile',
+      roster: colors.length,
       name: playerName(),
       alien: user.alien,
       status: status(),

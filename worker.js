@@ -106,9 +106,9 @@ export class ArenaRoom extends DurableObject {
         }, 6000)
       }
     }
-    let alien = choice(opt.get('alien'), 6)
+    let alien = choice(opt.get('alien'), names.length)
     while ([...this.members.values()].some((m) => m.player.alien === alien))
-      alien = (alien + 1) % 6
+      alien = (alien + 1) % names.length
     const name =
       (opt.get('name') || '')
         .replace(/[^A-Za-z0-9 _-]/g, '')

@@ -1,7 +1,8 @@
 import { walk, launch, fly, dt, dist, clamp } from './game.js'
 
 // Change this when a tab with older code can no longer read the messages.
-export const protocol = 2
+// A six-character client cannot render players with the new IDs.
+export const protocol = 3
 
 // The server sends 30 frames a second, so fighters travel as plain lists.
 const fields = [

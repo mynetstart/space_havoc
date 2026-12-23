@@ -1,5 +1,9 @@
 // Only translate interface copy. Names, room identifiers and network states stay intact.
 const ms = {
+  'View in shop': 'Lihat di kedai',
+  'Go with the flow!': 'Ikut arus!',
+  'Born in a volcano!': 'Anak gunung berapi!',
+  'Catch a falling star!': 'Sambut bintang jatuh!',
   Back: 'Kembali',
   'QUICK PLAY': 'MAIN PANTAS',
   Friends: 'Kawan',

@@ -1,5 +1,15 @@
 // World units are shared by the local simulation and the room authority.
-export const names = ['Zipp', 'Pip', 'Nova', 'Blaze', 'Echo', 'Luna']
+export const names = [
+  'Zipp',
+  'Pip',
+  'Nova',
+  'Blaze',
+  'Echo',
+  'Luna',
+  'Nori',
+  'Rokk',
+  'Lyra',
+]
 export const arenas = [
   'Orbit Station',
   'Asteroid Belt',
@@ -13,6 +23,9 @@ export const colors = [
   '#ffac24',
   '#aa82ff',
   '#fb708a',
+  '#35f6bf',
+  '#ff423a',
+  '#e2d8ff',
 ]
 export const dt = 1 / 30
 export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x))

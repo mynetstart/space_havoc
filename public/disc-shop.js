@@ -91,6 +91,7 @@ export function shopCard(
 ) {
   const i = seed,
     r = 24
+  const bottom = h - 205
   c.save()
   c.translate(x, y)
   panel(0, 0, w, h, tone, active)
@@ -115,9 +116,11 @@ export function shopCard(
     flare(c, x, y, (j % 3 ? 2.3 : 4) + f, edge + 'bf')
   }
   c.restore()
-  oval(w * 0.5, 120, 54, 7, '#0807258a')
-  oval(w * 0.5, 120, 45, 4, tone + '3a')
-  render(w / 2, 68 + (active ? sin(time * 2.8) * 2 : 0))
+  oval(w * 0.5, 120 + bottom, 54, 7, '#0807258a')
+  oval(w * 0.5, 120 + bottom, 45, 4, tone + '3a')
+  render(w / 2, 68 + bottom * 0.5 + (active ? sin(time * 2.8) * 2 : 0))
+  c.save()
+  c.translate(0, bottom)
   text(name, w / 2, 144, 26, '#ffffff', '#0a072b', 5)
   box(
     w / 2 - 72,
@@ -145,6 +148,7 @@ export function shopCard(
     ;(cost < 0 ? gem : coin)(w / 2 - half + 11, 180)
     text(label, w / 2 + 15, 181, 23, cost < 0 ? '#41f2ff' : '#ffd946', null)
   }
+  c.restore()
   if (badge)
     at(w - 36, 13, 1, -0.14, () => {
       box(

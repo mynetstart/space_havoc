@@ -32,12 +32,16 @@ async function connect(query) {
   return ws
 }
 try {
-  const a = await connect('create=1&name=A&arena=0&skin=12')
-  const b = await connect('name=B&skin=7')
-  const c = await connect('name=C&skin=13')
-  const d = await connect('name=D&skin=6')
+  const a = await connect('create=1&name=A&arena=0&skin=12&alien=8')
+  const b = await connect('name=B&skin=7&alien=6')
+  const c = await connect('name=C&skin=13&alien=6')
+  const d = await connect('name=D&skin=6&alien=9')
   const players = [a, b, c, d]
   await until(() => a.lobby.players.every(Boolean))
+  assert.deepEqual(
+    a.lobby.players.map((p) => p.alien),
+    [8, 6, 7, 0],
+  )
   assert.equal(new Set(a.lobby.players.map((p) => p.alien)).size, 4)
   assert.deepEqual(
     a.lobby.players.map((p) => p.skin),
@@ -52,6 +56,10 @@ try {
   a.send('{"type":"start"}')
   await until(() => b.frame && a.frame)
   assert.equal(a.frame.arena, 0)
+  assert.deepEqual(
+    b.frame.ps.map((p) => p.alien),
+    [8, 6, 7, 0],
+  )
   assert.equal(b.frame.ps[0].name, 'A')
   await until(() => b.frame.t >= 0)
   b.send('{"type":"move","x":1,"y":0,"score":5}')

@@ -1,3 +1,4 @@
+import { names } from './public/game.js'
 import { DurableObject } from 'cloudflare:workers'
 
 const codePattern = /^[A-HJ-NP-Z2-9]{8}$/
@@ -137,7 +138,15 @@ export class Friends extends DurableObject {
         status: accepted ? this.status(other) : undefined,
       }),
     )
-    for (const ws of sockets) this.send(ws, { type: 'contacts', id, list })
+    // A tab open before this release still only has the first six portraits.
+    for (const ws of sockets) {
+      const count = ws.deserializeAttachment().roster ?? 6
+      const contacts =
+        count >= names.length
+          ? list
+          : list.map((p) => (p.alien < count ? p : { ...p, alien: 0 }))
+      this.send(ws, { type: 'contacts', id, list: contacts })
+    }
   }
   notify(id, profileChanged = false) {
     for (const link of this.links(id))
@@ -180,7 +189,9 @@ export class Friends extends DurableObject {
           .trim()
           .slice(0, 12) || 'Pilot'
       const alien =
-        Number.isInteger(msg.alien) && msg.alien >= 0 && msg.alien < 6
+        Number.isInteger(msg.alien) &&
+        msg.alien >= 0 &&
+        msg.alien < names.length
           ? msg.alien
           : 0
       const status = ['Playing', 'In lobby'].includes(msg.status)
@@ -195,6 +206,9 @@ export class Friends extends DurableObject {
           name,
           alien,
         ).rowsWritten > 0
+      info.roster = Number.isInteger(msg.roster)
+        ? Math.min(msg.roster, names.length)
+        : 6
       const previous = info.status
       info.status = status
       ws.serializeAttachment(info)
