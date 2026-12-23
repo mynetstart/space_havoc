@@ -48,6 +48,7 @@ import {
   logo,
   disc,
   podium,
+  portrait,
   floor,
   battlefield,
   beginFrame,
@@ -425,6 +426,9 @@ function counters() {
       'aria-label',
       total + ' ' + tr(cost < 0 ? 'diamonds' : 'coins') + ', ' + tr('Get more'),
     )
+    if (compact.matches && page === 'home')
+      b.style.setProperty('--size', fit(short, 52, 133) / 12.8 + 'cqw')
+    b.dataset.money = cost < 0 ? 'gems' : 'coins'
     b.prepend(money(cost, 1), short)
   }
 }
@@ -705,6 +709,13 @@ function show(s) {
     pilot.setAttribute('aria-label', playerName() + ', ' + tr('Edit profile'))
     icon(pilot, 'edit')
     pilot.append(pilot.firstChild)
+    if (compact.matches) {
+      pilot.prepend(portrait(user.alien))
+      pilot.style.setProperty(
+        '--size',
+        fit(playerName(), 52, 265) / 12.8 + 'cqw',
+      )
+    }
     icon(
       button(tr('QUICK PLAY'), 396, 475, 488, 108, quickPlay, 'lime quick', 57),
       'play',
@@ -989,6 +1000,25 @@ function show(s) {
       icon(button(tr('Rematch'), ...again, startRoom, 'lime', 38), 'again')
     else el('div', tr('Waiting for host'), ...again, 'chip', 26)
     button(tr('Main Menu'), x + w * 0.55, 594, w * 0.45, 92, home, '', 36)
+  }
+  if (
+    compact.matches &&
+    document.fullscreenEnabled &&
+    !document.fullscreenElement &&
+    s !== 'battle'
+  ) {
+    const expand = button(
+      tr('Full screen'),
+      0,
+      0,
+      0,
+      0,
+      () => {
+        document.documentElement.requestFullscreen().catch(() => {})
+      },
+      'expand',
+    )
+    icon(expand, 'full')
   }
   if (s !== 'battle') social.screen(s)
 }
@@ -1566,6 +1596,10 @@ function draw(time) {
   const t = user.motion || page === 'battle' ? now : 0
   sky(t, page === 'battle' ? view : null, page === 'home', user.motion)
   const wave = user.motion ? Math.sin(t * 2) * 7 : 0
+  if (compact.matches && page === 'home') {
+    rotateScene(user.alien, user.skin, t, true)
+    return
+  }
   if (upright.matches && page !== 'battle') {
     rotateScene(user.alien, user.skin, user.motion ? t : 0)
     return
@@ -1976,8 +2010,21 @@ document.querySelector('#stage').addEventListener('contextmenu', (e) => {
   if (e.target.tagName !== 'INPUT') e.preventDefault()
 })
 const upright = window.matchMedia(
-  '(orientation:portrait) and (max-width:600px)',
+  '(orientation: portrait) and (max-width: 600px) and (pointer: coarse)',
 )
+// A narrow desktop window can be taller than a phone. Keep the menu playable.
+const compact = window.matchMedia(
+  '(max-aspect-ratio: 7/10) and (max-width: 820px) and (not (pointer: coarse))',
+)
+compact.addEventListener('change', () => {
+  if (page !== 'home' && page !== 'battle') {
+    const input = ui.querySelector('input')
+    const typed = input?.value
+    show(page)
+    if (typed != null && ui.querySelector('input'))
+      ui.querySelector('input').value = typed
+  } else if (page === 'home') show(page)
+})
 const sideways = document.querySelector('#turn')
 sideways.onclick = fill
 function updateLanguage() {

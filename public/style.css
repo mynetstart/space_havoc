@@ -693,7 +693,7 @@ aside {
     mask-image: linear-gradient(#0000, #000 18% 82%, #0000);
   }
 }
-@media (orientation: portrait) and (max-width: 600px) {
+@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
   body {
     background: radial-gradient(
       ellipse at 70% 10%,
@@ -889,5 +889,123 @@ body.reduced #feedback:not(:empty) {
   #feedback:not(:empty),
   #decision[open] {
     animation: none !important;
+  }
+}
+
+/* Stacked home controls for desktop side panels. A mouse user can still
+   enter the game or expand the view without rotating the device. */
+@media (max-aspect-ratio: 7/10) and (max-width: 820px) and (not (pointer: coarse)) {
+  body {
+    background: radial-gradient(
+      ellipse at 70% 12%,
+      #311661,
+      #090f33 45%,
+      #070b25 80%
+    );
+  }
+  #art {
+    mask-image: linear-gradient(#0000, #000 9% 82%, #0000);
+  }
+  body[data-page='home'] #stage {
+    top: -10dvh;
+  }
+  body[data-page='home'] #ui {
+    top: calc(28.125cqw - 40dvh);
+    height: 100dvh;
+  }
+  #ui .profile,
+  body[data-page='home'] .chip {
+    top: 3% !important;
+    height: min(6.6dvh, 12cqw) !important;
+    font-size: min(var(--size, 4.1cqw), 3dvh) !important;
+    border-radius: 6cqw;
+  }
+  #ui .profile {
+    width: 40% !important;
+    left: 4% !important;
+    background: #091336da;
+    padding: 0 2.3cqw 0 1cqw;
+  }
+  #ui .profile img {
+    width: 22%;
+    height: auto;
+  }
+  #ui .profile svg {
+    width: 10%;
+    height: auto;
+  }
+  body[data-page='home'] #ui .chip {
+    width: 24% !important;
+    padding-left: 1.6cqw;
+    gap: 1cqw;
+  }
+  body[data-page='home'] #ui .chip svg {
+    width: 3.9cqw;
+    height: 3.9cqw;
+    right: 1cqw;
+  }
+  body[data-page='home'] #ui [data-money='coins'] {
+    left: 46% !important;
+  }
+  body[data-page='home'] #ui [data-money='gems'] {
+    left: 72% !important;
+  }
+  #ui .quick {
+    left: 10% !important;
+    width: 80% !important;
+    top: 61% !important;
+    height: 8.6% !important;
+    font-size: min(8.6cqw, 5dvh) !important;
+    border-radius: 5cqw 3cqw 5cqw 3cqw;
+    border-width: 0.8cqw;
+  }
+  #ui .nav {
+    left: 5% !important;
+    width: 44% !important;
+    top: 72.8% !important;
+    height: 7.6% !important;
+    font-size: min(5cqw, 3.4dvh) !important;
+    gap: 1.8cqw;
+    border-radius: 3cqw;
+    box-shadow:
+      inset 0 0.35cqw var(--rim),
+      inset 0 -0.9cqw var(--lip),
+      0 0.6cqw #02061d;
+    margin-top: 0;
+  }
+  #ui .nav::before {
+    height: 0.55cqw;
+    bottom: 0.9cqw;
+  }
+  #ui .nav[data-nav='aliens'],
+  #ui .nav[data-nav='settings'] {
+    left: 51% !important;
+  }
+  #ui .nav[data-nav='shop'],
+  #ui .nav[data-nav='settings'] {
+    top: 82% !important;
+  }
+  .friend-badge {
+    font-size: 3.2cqw;
+    min-width: 5cqw;
+  }
+  #ui .expand {
+    left: 25% !important;
+    width: 50% !important;
+    top: calc(28.125cqw + 42dvh) !important;
+    height: 6dvh !important;
+    font: 600 3.8cqw var(--body) !important;
+    gap: 2cqw;
+    background: none;
+    box-shadow: none;
+    border: 0;
+    color: #bdc9ff;
+  }
+  body[data-page='home'] #ui .expand {
+    top: 92% !important;
+  }
+  body[data-page='home'] #invitation,
+  body[data-page='home'] #feedback:not(:empty) {
+    top: -45%;
   }
 }

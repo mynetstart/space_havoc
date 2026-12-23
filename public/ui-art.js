@@ -282,10 +282,20 @@ export function winner(x, t) {
       }
     })
 }
-export function rotateScene(id, skin, t) {
+export function rotateScene(id, skin, t, crew = false) {
   stageLights(640, 351, aqua, t, 1.6)
-  logo(640, -23, 1.36)
-  podium(640, 607, 0.78)
+  logo(640, -23, crew ? 1.52 : 1.36)
+  podium(640, 607, crew ? 1.35 : 0.78)
+  if (crew) {
+    for (const d of [-1, 1]) {
+      const other = d < 0 ? (id === 0 ? 1 : 0) : id === 2 ? 3 : 2
+      const y = 419 + d * 10 * Math.sin(t * 2)
+      alien(other, 640 + d * 361, y, 1.21, 0.72, t + d, false, {
+        yaw: -0.3 * d,
+      })
+      disc(640 + d * 497, y + 12, 1.03, d < 0 ? 0 : 3, t, -d * 0.34)
+    }
+  }
   alien(id, 638, 401 + 8 * Math.sin(t * 1.85), 1.94, 0.6, t)
   disc(839, 457, 1.18, skin, t)
 }
