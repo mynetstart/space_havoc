@@ -5,7 +5,6 @@ import {
   balanceFor,
   price,
   equip,
-  amount,
 } from './discs.js'
 import { createDiscShop } from './disc-shop.js'
 import { createFriends } from './social.js'
@@ -167,10 +166,9 @@ const discShop = createDiscShop({
   user,
   button,
   el,
-  beep,
-  choose(id, testing) {
+  choose(id) {
     item = id
-    show(testing ? 'testThrow' : 'shop')
+    show('shop')
   },
 })
 const emoji = ['♥', '★', '!']
@@ -570,7 +568,7 @@ function show(s) {
         28,
       )
     })
-    if (tab === 1) discShop.controls(item, false)
+    if (tab === 1) discShop.controls(item)
     else
       costs[tab].forEach((_, i) => {
         tile(
@@ -595,17 +593,12 @@ function show(s) {
     button(
       equipped ? 'Equipped' : owned ? 'Equip' : 'Buy  ' + price(cost),
       65,
-      tab === 1 ? 601 : 564,
+      tab === 1 ? 580 : 564,
       396,
       tab === 1 ? 81 : 92,
       () => {
         if (!equip(user, fieldName, key, item, cost)) {
-          return toast(
-            amount(Math.abs(cost) - user[currency]) +
-              ' more ' +
-              currency +
-              ' needed',
-          )
+          return toast('Not enough ' + currency)
         }
         save()
         show('shop')
@@ -613,8 +606,6 @@ function show(s) {
       'lime',
       tab === 1 ? 32 : 38,
     )
-  } else if (s === 'testThrow') {
-    discShop.controls(item, true)
   } else if (s === 'battle') {
     social.screen(s)
     if (paused) {
@@ -841,7 +832,6 @@ function controls() {
   )
 }
 window.addEventListener('keydown', (e) => {
-  if (page === 'testThrow' && e.code === 'Escape') return show('shop')
   if (page !== 'battle') return
   if (e.code === 'Escape' && !e.repeat) {
     pause()
@@ -1348,7 +1338,7 @@ function draw(time) {
         31,
         cyan,
       )
-  } else if (page === 'testThrow' || (page === 'shop' && tab === 1)) {
+  } else if (page === 'shop' && tab === 1) {
     discShop.draw(elapsed)
   } else if (page === 'shop') {
     const label = tab === 0 ? names : emoji

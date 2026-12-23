@@ -1,14 +1,4 @@
-import {
-  c,
-  podium,
-  disc,
-  alien,
-  at,
-  text,
-  box,
-  oval,
-  skinColors,
-} from './art.js'
+import { c, podium, disc, at, text, box, oval, skinColors } from './art.js'
 import {
   remixes as SKINS,
   discCosts,
@@ -17,9 +7,9 @@ import {
   amount,
   balanceFor,
 } from './discs.js'
-import { flare, sculpt, glow, remixTrail } from './forge.js'
+import { flare, sculpt, glow } from './forge.js'
 
-const { PI, sin, cos } = Math,
+const { PI, sin } = Math,
   TAU = 2 * PI
 const count = SKINS.length
 const plasma = {
@@ -32,136 +22,89 @@ const plasma = {
 const model = (i) => (i === 0 ? plasma : SKINS[(i - 1) % count])
 const grid = (i) => [537 + (i % 3) * 238, 126 + Math.floor(i / 3) * 216]
 
-export function createDiscShop({ user, button, el, beep, choose }) {
+export function createDiscShop({ user, button, el, choose }) {
   let skin = 0,
     id = 0,
-    old = false,
-    flight = false,
-    paused = false
+    old = false
   let time = 0,
     phase = 0.2,
     tilt = 0.59,
     drag = null,
-    swap = 0,
-    start = 0
+    swap = 0
   const slot = (i) => (old ? 1 : firstRemix) + i
   const cards = []
-  function controls(selected, testing) {
+  function controls(selected) {
     skin = selected
     id = skin === 0 ? -1 : (skin - 1) % count
     old = !isRemix(skin)
-    flight = testing
     phase = 0.25
     tilt = 0.59
     drag = null
     swap = time
-    if (flight) {
-      paused = false
-      start = time
-      lastLoop = -1
-      button('←  Shop', 34, 608, 225, 66, () => choose(skin, false), '', 26)
-      const pause = button(
-        'Pause',
-        1073,
-        30,
-        171,
-        62,
-        () => {
-          paused = !paused
-          pause.textContent = paused ? 'Resume' : 'Pause'
-        },
-        '',
-        24,
+    const viewer = el('div', '', 29, 173, 464, 347, 'turntable')
+    viewer.tabIndex = 0
+    viewer.setAttribute('role', 'slider')
+    viewer.setAttribute('aria-label', 'Rotate disc')
+    viewer.setAttribute('aria-valuemin', '0')
+    viewer.setAttribute('aria-valuemax', '360')
+    const angle = () =>
+      viewer.setAttribute(
+        'aria-valuenow',
+        String(Math.round(((((phase % TAU) + TAU) % TAU) * 360) / TAU)),
       )
-    } else {
-      const viewer = el('div', '', 29, 173, 464, 347, 'turntable')
-      viewer.tabIndex = 0
-      viewer.setAttribute('role', 'slider')
-      viewer.setAttribute('aria-label', 'Rotate disc')
-      viewer.setAttribute('aria-valuemin', '0')
-      viewer.setAttribute('aria-valuemax', '360')
-      const angle = () =>
-        viewer.setAttribute(
-          'aria-valuenow',
-          String(Math.round(((((phase % TAU) + TAU) % TAU) * 360) / TAU)),
-        )
+    angle()
+    viewer.onpointerdown = (e) => {
+      if (drag) return
+      viewer.setPointerCapture(e.pointerId)
+      drag = { x: e.clientX, y: e.clientY, phase, tilt, pointer: e.pointerId }
+    }
+    viewer.onpointermove = (e) => {
+      if (drag?.pointer !== e.pointerId) return
+      const factor = 464 / viewer.clientWidth
+      phase = drag.phase + (e.clientX - drag.x) * factor * 0.013
+      tilt = Math.min(
+        0.76,
+        Math.max(0.35, drag.tilt + (drag.y - e.clientY) * factor * 0.003),
+      )
       angle()
-      viewer.onpointerdown = (e) => {
-        if (drag) return
-        viewer.setPointerCapture(e.pointerId)
-        drag = { x: e.clientX, y: e.clientY, phase, tilt, pointer: e.pointerId }
-      }
-      viewer.onpointermove = (e) => {
-        if (drag?.pointer !== e.pointerId) return
-        const factor = 464 / viewer.clientWidth
-        phase = drag.phase + (e.clientX - drag.x) * factor * 0.013
-        tilt = Math.min(
-          0.76,
-          Math.max(0.35, drag.tilt + (drag.y - e.clientY) * factor * 0.003),
-        )
+    }
+    viewer.onlostpointercapture = () => {
+      drag = null
+    }
+    viewer.onkeydown = (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault()
+        phase += e.key === 'ArrowRight' ? 0.25 : -0.25
         angle()
       }
-      viewer.onlostpointercapture = () => {
-        drag = null
-      }
-      viewer.onkeydown = (e) => {
-        if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-          e.preventDefault()
-          phase += e.key === 'ArrowRight' ? 0.25 : -0.25
-          angle()
-        }
-      }
-      button(
-        'Plasma',
-        537,
-        605,
-        140,
-        70,
-        () => choose(0, false),
-        skin === 0 ? 'aqua' : '',
-        23,
-      )
-      button(
-        'Test Throw',
-        1032,
-        605,
-        201,
-        70,
-        () => choose(skin, true),
-        'lime',
-        24,
-      )
     }
-    for (const remix of [false, true]) {
-      const label = remix ? 'Remix' : 'Original'
-      const active = remix ? !old : old && (flight || skin !== 0)
-      const next = remix ? firstRemix + Math.max(0, id) : 1 + Math.max(0, id)
-      const x = flight ? (remix ? 1071 : 898) : remix ? 860 : 690
+    const family = skin === 0 ? 0 : old ? 1 : 2
+    const variant = Math.max(0, id)
+    const choices = [
+      ['Plasma', 0],
+      ['Original', 1 + variant],
+      ['Remix', firstRemix + variant],
+    ]
+    choices.forEach(([label, next], i) => {
+      const [x] = grid(i)
+      const active = family === i
       const b = button(
         label,
         x,
-        flight ? 610 : 605,
-        flight ? 167 : 158,
-        flight ? 64 : 70,
-        () => choose(next, flight),
+        580,
+        215,
+        81,
+        () => choose(next),
         active ? 'aqua' : '',
-        24,
+        27,
       )
       b.setAttribute('aria-pressed', String(active))
-    }
+    })
     cards.length = 0
     SKINS.forEach((s, i) => {
       const n = slot(i),
         [x, y] = grid(i)
-      const b = button(
-        '',
-        flight ? 287 + 98 * i : x,
-        flight ? 593 : y,
-        flight ? 89 : 215,
-        flight ? 95 : 205,
-        () => choose(n, flight),
-        'tile',
-      )
+      const b = button('', x, y, 215, 205, () => choose(n), 'tile')
       b.setAttribute('aria-label', s.name + (old ? '' : ' Remix'))
       b.setAttribute('aria-pressed', String(skin === n))
       b.setAttribute(
@@ -287,14 +230,14 @@ export function createDiscShop({ user, button, el, beep, choose }) {
       (326 * r) / 142,
     )
   }
-  function drawCard(i, xx, yy, small = false) {
+  function drawCard(i, xx, yy) {
     c.save()
     c.translate(xx, yy)
     const s = SKINS[i],
       active = id === i,
-      w = small ? 89 : 215,
-      h = small ? 95 : 205,
-      r = small ? 20 : 24
+      w = 215,
+      h = 205,
+      r = 24
     const hover = cards[i].matches(':hover')
     const width = active ? 4 : 2
     if (active) {
@@ -335,78 +278,67 @@ export function createDiscShop({ user, button, el, beep, choose }) {
       '#e8e7ff08',
     )
     const f = 0.5 + 0.4 * sin(time * 2 + i * 4)
-    if (!small) {
-      for (let j = 0; j < 7; j++) {
-        const x = ((j * 41 + i * 29) % 177) + 19,
-          y = ((j * 17 + i * 3) % 94) + 20
-        flare(c, x, y, (j % 3 ? 2.3 : 4) + f, s.edge + 'bf')
-      }
+    for (let j = 0; j < 7; j++) {
+      const x = ((j * 41 + i * 29) % 177) + 19,
+        y = ((j * 17 + i * 3) % 94) + 20
+      flare(c, x, y, (j % 3 ? 2.3 : 4) + f, s.edge + 'bf')
     }
     c.restore()
-    if (!small) {
-      oval(w * 0.5, 120, 54, 7, '#0807258a')
-      oval(w * 0.5, 120, 45, 4, s.tone + '3a')
+    oval(w * 0.5, 120, 54, 7, '#0807258a')
+    oval(w * 0.5, 120, 45, 4, s.tone + '3a')
+    thumb(i, w / 2, 68 + (active ? sin(time * 2.8) * 2 : 0), 74)
+    text(s.name, w / 2, 146, 24, '#ffffff', '#0a072b', 4)
+    const n = slot(i),
+      cost = discCosts[n],
+      currency = cost >= 0,
+      owned = user.owned.includes('d' + n)
+    box(w / 2 - 66, 165, 132, 31, 16, '#09092dd6', '#4a3880', 1.3)
+    if (owned)
+      text(
+        user.skin === n ? 'Equipped' : 'Owned',
+        w / 2,
+        181,
+        20,
+        user.skin === n ? '#bcff31' : '#7bffff',
+        null,
+      )
+    else {
+      if (currency) coin(w / 2 - 42, 181)
+      else gem(w / 2 - 32, 181)
+      text(
+        amount(cost),
+        w / 2 + 13,
+        181,
+        20,
+        currency ? '#ffd946' : '#41f2ff',
+        null,
+      )
     }
-    thumb(
-      i,
-      w / 2,
-      (small ? 50 : 68) + (active ? sin(time * 2.8) * 2 : 0),
-      small ? 36 : 74,
-    )
-    if (!small) {
-      text(s.name, w / 2, 146, 24, '#ffffff', '#0a072b', 4)
-      const n = slot(i),
-        cost = discCosts[n],
-        currency = cost >= 0,
-        owned = user.owned.includes('d' + n)
-      box(w / 2 - 66, 165, 132, 31, 16, '#09092dd6', '#4a3880', 1.3)
-      if (owned)
-        text(
-          user.skin === n ? 'Equipped' : 'Owned',
-          w / 2,
-          181,
-          20,
-          user.skin === n ? '#bcff31' : '#7bffff',
-          null,
+    if (!old && i === 2)
+      at(w - 28, 13, 1, -0.14, () => {
+        box(
+          -34,
+          -14,
+          68,
+          29,
+          13,
+          linear(-14, 29, '#ff7ed3', '#ff0b90'),
+          '#fface0',
+          1.8,
         )
-      else {
-        if (currency) coin(w / 2 - 42, 181)
-        else gem(w / 2 - 32, 181)
-        text(
-          amount(cost),
-          w / 2 + 13,
-          181,
-          20,
-          currency ? '#ffd946' : '#41f2ff',
-          null,
-        )
-      }
-      if (!old && i === 2)
-        at(w - 28, 13, 1, -0.14, () => {
-          box(
-            -34,
-            -14,
-            68,
-            29,
-            13,
-            linear(-14, 29, '#ff7ed3', '#ff0b90'),
-            '#fface0',
-            1.8,
-          )
-          text('NEW', 0, 0.5, 17, 'white', '#b51e81', 2)
-        })
-      if (active) {
-        oval(23, 23, 15, 15, '#b5ff28', '#223232', 2)
-        path(
-          [
-            [16, 23],
-            [21.5, 28.5],
-            [30, 17],
-          ],
-          '#191534',
-          4.2,
-        )
-      }
+        text('NEW', 0, 0.5, 17, 'white', '#b51e81', 2)
+      })
+    if (active) {
+      oval(23, 23, 15, 15, '#b5ff28', '#223232', 2)
+      path(
+        [
+          [16, 23],
+          [21.5, 28.5],
+          [30, 17],
+        ],
+        '#191534',
+        4.2,
+      )
     }
     c.restore()
   }
@@ -492,223 +424,15 @@ export function createDiscShop({ user, button, el, beep, choose }) {
     text('Drag to rotate', 16, 0, 19, '#dfdcff', null)
     c.restore()
     for (let i = 0; i < count; i++) drawCard(i, ...grid(i))
-    if (!old && !user.owned.includes('d' + skin)) {
-      const cost = discCosts[skin],
-        remaining = cost - user.coins
-      if (remaining > 0) {
-        box(83, 576, 360, 10, 5, '#0b0c26', '#8d78cc', 1.4)
-        if (user.coins > 0)
-          box(83, 576, (360 * user.coins) / cost, 10, 5, '#ffcb38')
-        text(amount(remaining) + ' coins to go', 263, 558, 21, '#ffe480')
-      } else text('Ready to unlock', 263, 565, 22, '#bcff31')
-    } else
-      text(
-        skin === user.skin ? 'Equipped' : old ? 'Original collection' : s.trail,
-        263,
-        565,
-        22,
-        s.flare,
-      )
-  }
-  let lastLoop = -1,
-    rang = false
-  function arena() {
-    box(31, 159, 1218, 405, 39, '#100c34', '#070727', 9)
-    box(
-      31,
-      144,
-      1218,
-      405,
-      39,
-      linear(144, 403, '#9285ea', '#403679', '#403975', '#6864b4'),
-      '#b4abff',
-      2,
-    )
-    box(
-      43,
-      156,
-      1194,
-      381,
-      32,
-      linear(153, 386, '#111133', '#242463', '#132050'),
-      '#3fcbfa',
-      3,
-    )
-    c.save()
-    c.clip()
-    for (let i = -7; i <= 7; i++) {
-      const x = 640 + i * 104
-      path(
-        [
-          [640 + i * 81, 154],
-          [x + i * 27, 535],
-        ],
-        '#8780ff23',
-        2.2,
-      )
-    }
-    for (const y of [191, 240, 298, 365, 443, 531]) {
-      path(
-        [
-          [38, y],
-          [1240, y],
-        ],
-        '#0a14367a',
-        3,
-      )
-      path(
-        [
-          [38, y + 2],
-          [1240, y + 2],
-        ],
-        '#adafff1f',
-        2,
-      )
-    }
-    glow(c, 160, 335, 255, '#2885ff', 0.25)
-    glow(c, 1070, 345, 320, model(skin).tone, 0.13)
-    for (const d of [-1, 1]) {
-      for (let i = 0; i < 4; i++) {
-        const x = 590 + d * (i * 72 + 77),
-          y = 348
-        path(
-          [
-            [x - 8, y - 20],
-            [x + 10, y],
-            [x - 8, y + 20],
-          ],
-          '#b5c3fa1c',
-          10,
-        )
-      }
-    }
-    for (let i = 0; i < 5; i++) {
-      const x = 151 + i * 237
-      for (const y of [167, 524]) {
-        box(x - 58, y - 6, 116, 12, 5, '#050e31', '#504884')
-        box(x - 52, y - 3, 104, 6, 2, '#57e9ff')
-        box(x - 50, y - 2, 100, 2, 1, '#d6ffff')
-      }
-    }
-    c.setLineDash([6, 14])
-    oval(665, 350, 425, 116, null, '#b1c8ff49', 2)
-    c.restore()
-    for (let i = 0; i < 11; i++)
-      box(89 + i * 108, 551, 42, 6, 3, i % 2 ? '#3d3474' : '#19c7f4')
-    for (let i = 0; i < count; i++) drawCard(i, 287 + 98 * i, 593, true)
-    box(889, 602, 359, 80, 23, '#0b0a2beb', '#7862c6', 2.7)
-  }
-  function course(u) {
-    const theta = u * TAU
-    return [665 - 425 * cos(theta), 350 - 116 * sin(theta)]
-  }
-  function burst(x, y, t, s) {
-    if (t < 0 || t > 0.45) return
-    const f = t / 0.45
-    c.save()
-    c.globalAlpha = (1 - f) ** 1.6
-    c.globalCompositeOperation = 'lighter'
-    oval(x, y, 33 + f * 106, 28 + f * 62, null, s.tone, 6 - 4 * f)
-    glow(c, x, y, 125, s.tone, 0.54)
-    for (let j = 0; j < 17; j++) {
-      const a = (j * TAU) / 17 + 0.17
-      const r = 31 + (97 + 23 * sin(j * 34)) * f
-      flare(
-        c,
-        x + r * cos(a),
-        y + r * 0.74 * sin(a),
-        4 + 7 * (1 - f),
-        j % 2 ? s.flare : s.edge,
-        id === 2 ? 5 : 4,
-        a,
-        0.33,
-      )
-    }
-    c.restore()
-  }
-
-  function wake(s, u) {
-    const from = Math.max(0, u - (old ? 0.09 : 0.204)),
-      to = Math.min(u, 1)
-    if (from >= to) return
-    const points = Array.from({ length: 46 }, (_, i) => {
-      const [x, y] = course(from + ((to - from) * i) / 45)
-      return { x, y }
-    })
-    if (!old && user.motion) remixTrail(c, id, points, time)
-    else
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1],
-          b = points[i]
-        path(
-          [
-            [a.x, a.y],
-            [b.x, b.y],
-          ],
-          s.tone,
-          (13 * i) / points.length,
-        )
-      }
-  }
-  function shoot() {
-    const s = model(skin),
-      elapsed = time - start,
-      period = 3.35,
-      dt = elapsed % period,
-      loop = Math.floor(elapsed / period)
-    if (loop !== lastLoop) {
-      lastLoop = loop
-      rang = false
-      beep(250 + id * 38, 0.13)
-    }
-    const u = Math.max(0, (dt - 0.12) / 2.74)
-    if (u >= 1 && !rang) {
-      beep(760 + id * 42, 0.12)
-      rang = true
-    }
-    const [x, y] = course(Math.min(u, 1))
-    title(s.name, 640, 57, 46, s.flare, s.deep)
-    text(old ? 'Original' : s.trail, 640, 108, 24, s.flare)
-    text('TEST THROW', 147, 57, 27, '#33edff')
-    arena()
-    podium(147, 406, 0.233, '#27ecff')
-    oval(147, 404, 47, 8, '#0c102698')
-    const swing =
-      Math.max(0, 1 - dt * 1.6) + Math.max(0, 1 - Math.abs(dt - 2.87) * 3) * 0.7
-    alien(
-      user.alien,
-      150 - swing * 7,
-      316 + 4 * swing,
-      0.87,
-      0.28,
-      time,
-      false,
-      { yaw: 0.5 - 0.38 * swing, cast: swing, look: 0.8 },
-    )
-    if (u > 0 && u < 1.21) wake(s, u)
-    if (!old && user.motion) {
-      burst(240, 350, dt - 0.075, s)
-      burst(1090, 350, dt - 1.48, s)
-      burst(240, 350, dt - 2.86, s)
-    }
-    oval(x, y + 40, 43, 9, '#0a07265c')
-    c.save()
-    c.globalCompositeOperation = 'lighter'
-    glow(c, x, y, 94, s.tone, 0.68)
-    c.restore()
-    const bank = -0.25 - 0.31 * cos(u * TAU)
-    if (old) disc(x, y, 54 / 78, skin, time * 3, bank)
-    else sculpt(c, id, x, y, 55, time, phase + time * 7, 0.64, bank, 0)
   }
   function draw(dt) {
     c.save()
     c.lineCap = c.lineJoin = 'round'
-    if (flight ? !paused : user.motion) {
+    if (user.motion) {
       time += dt
       if (!drag) phase += dt * 0.81
     }
-    if (flight) shoot()
-    else showcase()
+    showcase()
     c.restore()
   }
   return { draw, controls }

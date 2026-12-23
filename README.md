@@ -45,7 +45,7 @@ Sehingga tiga kapsul boleh berada di arena pada satu masa.
 
 ## Disc Skins dan Remix
 
-Buka **Shop → Disc Skins**, pilih **Original** atau **Remix**, kemudian seret cakera untuk melihatnya dari sudut lain. **Test Throw** menunjukkan lintasan pergi dan balik untuk setiap skin tanpa pembelian. Pilih **Plasma** untuk kembali kepada cakera percuma.
+Buka **Shop → Disc Skins**, pilih **Original** atau **Remix**, kemudian seret cakera untuk melihatnya dari sudut lain. Pilih **Plasma** untuk kembali kepada cakera percuma.
 
 | Remix | Syiling |
 | --- | ---: |
