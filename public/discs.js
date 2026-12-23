@@ -50,10 +50,22 @@ export const remixes = [
   },
 ]
 
-const originals = [0, 750, -60, -90, 500, 850, -100]
-export const firstRemix = originals.length
-export const discCosts = [...originals, 4500, 5500, 6500, 7500, 9000, 12000]
+// ID 0 is the free Starter disc, 1–6 are Plasma and 7–12 are Remix.
+const plasma = [0, 750, -60, -90, 500, 850, -100]
+export const firstRemix = plasma.length
+export const discCosts = [...plasma, 4500, 5500, 6500, 7500, 9000, 12000]
 export const isRemix = (id) => id >= firstRemix && id < discCosts.length
+// Each Remix is an upgrade of the Plasma disc with the same design.
+export const plasmaOf = (id) => (isRemix(id) ? id - remixes.length : 0)
+export const isLocked = (user, id) =>
+  isRemix(id) &&
+  !user.owned.includes('d' + id) &&
+  !user.owned.includes('d' + plasmaOf(id))
+export const discName = (id) =>
+  id === 0
+    ? 'Starter'
+    : remixes[(id - 1) % remixes.length].name +
+      (isRemix(id) ? ' Remix' : ' Plasma')
 export function discId(value) {
   const id = Number(value)
   return Number.isInteger(id) && id >= 0 && id < discCosts.length ? id : 0
@@ -66,6 +78,7 @@ export const price = (cost) => (cost < 0 ? '◆ ' : '● ') + amount(cost)
 // calls this path. Each click checks the current balance and ownership.
 export function equip(user, field, key, id, cost) {
   if (!user.owned.includes(key)) {
+    if (field === 'skin' && isLocked(user, id)) return false
     const currency = balanceFor(cost)
     if (!(user[currency] >= Math.abs(cost))) return false
     user[currency] -= Math.abs(cost)

@@ -45,18 +45,20 @@ Sehingga tiga kapsul boleh berada di arena pada satu masa.
 
 ## Disc Skins dan Remix
 
-Buka **Shop → Disc Skins**, pilih **Original** atau **Remix**, kemudian seret cakera untuk melihatnya dari sudut lain. Pilih **Plasma** untuk kembali kepada cakera percuma.
+Buka **Shop → Disc Skins**, pilih **Plasma** atau **Remix**, kemudian seret cakera untuk melihatnya dari sudut lain. Pilih **Starter** untuk kembali kepada cakera percuma.
 
-| Remix | Syiling |
-| --- | ---: |
-| Solar Flare | 4,500 |
-| Ice Cap | 5,500 |
-| Star Pop | 6,500 |
-| Volt | 7,500 |
-| Inferno | 9,000 |
-| Royal | 12,000 |
+Setiap Remix ialah naik taraf bagi cakera Plasma dengan reka bentuk yang sama. Contohnya, beli Royal Plasma dahulu sebelum Royal Remix. Remix yang belum dibuka ditandakan dengan ikon kunci. Kedua-dua cakera kekal dimiliki selepas naik taraf. Remix yang dibeli sebelum peraturan ini masih boleh digunakan.
 
-Remix ialah kosmetik berasingan. Semua pemain mendapat kelajuan, jarak dan saiz perlanggaran yang sama untuk jenis lontaran yang sama. Setiap kemenangan memberi 120 syiling. Pemain lain mendapat 30 syiling dan 10 lagi bagi setiap mata. Baki dan pemilikan disimpan dalam pelayar seperti skin asal. Pelayan mengesahkan julat ID skin sahaja.
+| Reka bentuk | Plasma | Remix |
+| --- | ---: | ---: |
+| Solar Flare | 750 syiling | 4,500 syiling |
+| Ice Cap | 60 permata | 5,500 syiling |
+| Star Pop | 90 permata | 6,500 syiling |
+| Volt | 500 syiling | 7,500 syiling |
+| Inferno | 850 syiling | 9,000 syiling |
+| Royal | 100 permata | 12,000 syiling |
+
+Remix ialah kosmetik berasingan. Semua pemain mendapat kelajuan, jarak dan saiz perlanggaran yang sama untuk jenis lontaran yang sama. Pemain baharu bermula dengan 0 syiling dan 0 permata. Setiap kemenangan memberi 120 syiling. Perlawanan tidak memberi permata. Pemain lain mendapat 30 syiling dan 10 lagi bagi setiap mata. Baki dan pemilikan disimpan dalam pelayar seperti skin asal. Pelayan mengesahkan julat ID skin sahaja.
 
 ## Top Up dan kod redeem
 

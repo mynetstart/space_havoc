@@ -9,6 +9,7 @@ import {
   coin,
   gem,
   tick,
+  padlock,
   textWidth,
   skinColors,
 } from './art.js'
@@ -17,6 +18,9 @@ import {
   discCosts,
   firstRemix,
   isRemix,
+  isLocked,
+  plasmaOf,
+  discName,
   amount,
   balanceFor,
 } from './discs.js'
@@ -25,14 +29,14 @@ import { flare, sculpt, glow } from './forge.js'
 const { PI, sin } = Math,
   TAU = 2 * PI
 const count = SKINS.length
-const plasma = {
-  name: 'Plasma',
+const starter = {
+  name: 'Starter',
   tone: skinColors[0],
   flare: '#adffff',
   edge: '#f3ffff',
   deep: '#2651ee',
 }
-const model = (i) => (i === 0 ? plasma : SKINS[(i - 1) % count])
+const model = (i) => (i === 0 ? starter : SKINS[(i - 1) % count])
 const grid = (i) => [537 + (i % 3) * 238, 126 + Math.floor(i / 3) * 216]
 
 function linear(y, h, ...colors) {
@@ -78,6 +82,7 @@ export function shopCard(
     price,
     owned,
     equipped,
+    locked,
   },
   render,
   { time = 0, seed = 0, badge } = {},
@@ -168,7 +173,8 @@ export function shopCard(
       )
       text(badge, 0, 0.5, 17, 'white', '#b51e81', 2)
     })
-  if (active) tick(23, 23)
+  if (locked) padlock(23, 23)
+  else if (active) tick(23, 23)
   c.restore()
 }
 
@@ -231,8 +237,8 @@ export function createDiscShop({ user, button, el, choose }) {
     const family = skin === 0 ? 0 : old ? 1 : 2
     const variant = Math.max(0, id)
     const choices = [
-      ['Plasma', 0],
-      ['Original', 1 + variant],
+      ['Starter', 0],
+      ['Plasma', 1 + variant],
       ['Remix', firstRemix + variant],
     ]
     choices.forEach(([label, next], i) => {
@@ -255,7 +261,7 @@ export function createDiscShop({ user, button, el, choose }) {
       const n = slot(i),
         [x, y] = grid(i)
       const b = button('', x, y, 215, 205, () => choose(n), 'tile')
-      b.setAttribute('aria-label', s.name + (old ? '' : ' Remix'))
+      b.setAttribute('aria-label', discName(n))
       b.setAttribute('aria-pressed', String(skin === n))
       b.setAttribute(
         'aria-description',
@@ -263,7 +269,10 @@ export function createDiscShop({ user, button, el, choose }) {
           ? 'Equipped'
           : user.owned.includes('d' + n)
             ? 'Owned'
-            : amount(discCosts[n]) + ' ' + balanceFor(discCosts[n]),
+            : amount(discCosts[n]) +
+              ' ' +
+              balanceFor(discCosts[n]) +
+              (isLocked(user, n) ? ', needs ' + discName(plasmaOf(n)) : ''),
       )
       b.style.background = 'transparent'
       b.style.border = '0'
@@ -318,6 +327,7 @@ export function createDiscShop({ user, button, el, choose }) {
         cost: discCosts[n],
         owned: user.owned.includes('d' + n),
         equipped: user.skin === n,
+        locked: isLocked(user, n),
       },
       (cx, cy) => thumb(i, cx, cy, 74),
       { time, seed: i, badge: !old && i === 2 && 'NEW' },
@@ -384,7 +394,7 @@ export function createDiscShop({ user, button, el, choose }) {
         tilt,
         -0.27 + 0.026 * sin(time * 1.26),
       )
-    shopTitle(s.name, x, 135, 40, s.flare, s.deep)
+    shopTitle(discName(skin), x, 135, 40, s.flare, s.deep)
     c.save()
     c.translate(x, 520)
     box(-110, -17, 220, 35, 18, '#0a0b2ee8', '#62579d', 1.6)

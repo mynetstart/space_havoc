@@ -243,6 +243,16 @@ export function tick(x, y, s = 1) {
     fill(null, '#191534', 4.2)
   })
 }
+export function padlock(x, y, s = 1) {
+  at(x, y, s, 0, () => {
+    oval(0, 0, 15, 15, '#0b0930', '#a9a0ff', 2)
+    c.beginPath()
+    c.arc(0, -2.5, 4.2, Math.PI, 0)
+    fill(null, '#fff', 2.4)
+    box(-6.5, -2, 13, 10, 2.5, '#fff')
+    oval(0, 3, 1.7, 1.7, '#0b0930')
+  })
+}
 // A small rounded tag. Returns its width so callers can place neighbours.
 export function tag(label, x, y, color, ink = navy, size = 17) {
   const w = textWidth(label, size) + 22

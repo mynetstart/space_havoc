@@ -5,6 +5,10 @@ import {
   balanceFor,
   amount,
   equip,
+  isRemix,
+  isLocked,
+  plasmaOf,
+  discName,
 } from './discs.js'
 import { createDiscShop, shopCard, shopTitle } from './disc-shop.js'
 import { createTopUp } from './top-up.js'
@@ -69,8 +73,8 @@ let user = {
   alien: 0,
   skin: 0,
   emoji: 0,
-  coins: 2450,
-  gems: 120,
+  coins: 0,
+  gems: 0,
   owned: ['a0', 'a1', 'a2', 'a3', 'd0', 'e0'],
   sound: true,
   motion: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -174,7 +178,7 @@ let page,
   arena = 0,
   pick = user.alien,
   tab = 1,
-  item = user.skin || firstRemix,
+  item = user.skin || 1,
   mode = 'quick',
   g,
   me = 0
@@ -423,9 +427,36 @@ function shelves() {
     currency = balanceFor(cost)
   const owned = user.owned.includes(key),
     equipped = user[fieldName] === item
+  const discs = tab === 1
+  if (discs && isLocked(user, item)) {
+    const label = 'Get ' + discName(plasmaOf(item)) + ' first'
+    button(
+      label,
+      65,
+      580,
+      396,
+      81,
+      () => {
+        item = plasmaOf(item)
+        show('shop')
+      },
+      'aqua',
+      fit(label, 34, 340),
+    )
+    return
+  }
   const short = owned ? 0 : Math.abs(cost) - user[currency]
+  const upgrade = discs && isRemix(item)
   const buy = button(
-    equipped ? 'Equipped' : owned ? 'Equip' : short > 0 ? 'Need' : 'Buy',
+    equipped
+      ? 'Equipped'
+      : owned
+        ? 'Equip'
+        : short > 0
+          ? 'Need'
+          : upgrade
+            ? 'Upgrade'
+            : 'Buy',
     65,
     580,
     396,
@@ -442,6 +473,8 @@ function shelves() {
       }
       save()
       show('shop')
+      if (discs && !owned && item && !upgrade)
+        toast(discName(item + firstRemix - 1) + ' unlocked')
     },
     equipped ? 'aqua' : short > 0 ? 'poor' : 'lime',
     38,
@@ -690,7 +723,7 @@ function show(s) {
         70,
         () => {
           tab = i
-          item = i === 1 ? user.skin || firstRemix : 0
+          item = i === 1 ? user.skin || 1 : 0
           show('shop')
         },
         tab === i ? 'aqua' : '',
