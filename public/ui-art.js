@@ -12,6 +12,7 @@ import {
   alien,
   logo,
   disc,
+  still,
 } from './art.js'
 const ink = '#070d2b',
   aqua = '#22e4ff',
@@ -72,6 +73,13 @@ function fins(half, y, size, color) {
 export function title(label, color = aqua) {
   const size = fit(label, 52, 780)
   const half = textWidth(label, size) / 2
+  const w = Math.ceil(half + 130) * 2
+  still('title' + label + color, 640 - w / 2, 0, w, 112, () => {
+    c.translate(w / 2 - 640, 0)
+    paintTitle(label, size, half, color)
+  })
+}
+function paintTitle(label, size, half, color) {
   fins(half + 24, 55, 0.85, color)
   at(640, 56, 1, 0, () => {
     c.transform(1, 0, -0.105, 1, 0, 0)
@@ -88,7 +96,19 @@ export function title(label, color = aqua) {
     )
   })
 }
+// Room around a panel for its border and the shadow below it.
+const margin = 12
 export function panel(x, y, w, h, color = aqua, active = false) {
+  still(
+    'panel' + color + active,
+    x - margin,
+    y - margin,
+    w + margin * 2,
+    h + margin * 2,
+    () => paintPanel(margin, margin, w, h, color, active),
+  )
+}
+function paintPanel(x, y, w, h, color, active) {
   const r = Math.min(32, h * 0.15),
     line = active ? lime : color
   box(x - 2, y + 6, w + 4, h + 2, r + 2, '#060922dc', ink, 3)

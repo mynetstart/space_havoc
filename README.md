@@ -20,8 +20,9 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 - **Pratonton watak** — Dalam menu Aliens, seret watak ke kiri atau kanan untuk melihatnya dari sudut lain. Dengan papan kekunci, fokus pada watak dan tekan anak panah kiri atau kanan.
 - **Skrin penuh** — Pada Android, ketikan pertama membuka skrin penuh. Matikan suis Full screen dalam Settings jika tidak mahu.
 - **Pasang sebagai app** — Tekan Install app dalam Settings. Pada iPhone, tekan Share dalam Safari, kemudian Add to Home Screen.
-- **Butang kembali telefon** — Menutup satu skrin. Semasa perlawanan, ia membuka menu dahulu.
-- **Animasi** — Matikan suis Effects dalam Settings untuk mengurangkan zarah, gegaran dan gerakan kamera.
+- **Butang kembali telefon** — Menutup satu skrin. Semasa perlawanan, ia membuka atau menutup menu. Untuk keluar, tekan Leave match dan sahkan.
+- **Bahasa** — Pilih English atau Bahasa Melayu dalam Settings (Tetapan).
+- **Animasi** — Matikan suis Motion (Animasi) dalam Settings untuk mengurangkan zarah, gegaran dan gerakan kamera.
 - **Hos** — Pilih Friends → Create Room, pilih alien dan arena, kemudian tekan Create Room. Kongsi kod enam aksara atau gunakan Copy link. Tunggu rakan masuk sebelum menekan Start.
 - **Rakan** — Buka pautan jemputan atau pilih Friends → Join Room. Pilih alien, tekan Ready dan sahkan kod bilik.
 - **Telefon** — Gunakan joystick maya, Throw untuk menyasarkan lawan terdekat, dan Dash untuk mengelak. Tekan ikon emote di sebelah kanan.
@@ -104,6 +105,10 @@ Cloudflare Worker menghidangkan fail statik dari `public/` dan menghalakan WebSo
 `public/net.js` menyembunyikan kelewatan sambungan. Klien menjalankan `walk()` dan `launch()` daripada `public/game.js` untuk watak sendiri sebaik sahaja kawalan ditekan, kemudian membetulkannya mengikut keadaan daripada pelayan. Lawan dipaparkan sedikit lewat supaya gerakan mereka sekata walaupun paket tiba tidak sekata. Tukar `protocol` apabila format mesej berubah. Tab lama kemudian diminta memuat semula halaman.
 
 Skrin disusun dalam unit 1280 × 720. `public/layout.js` menyimpan ruang tambahan di kiri dan kanan pada telefon lebar, selepas ditolak notch. Butang dan panel menggunakan ruang itu melalui `side`, `columns()`, `shelf()` dan `stand()`. Tinggi butang sekurang-kurangnya 84 unit dan saiz tulisan sekurang-kurangnya 22 unit supaya selesa pada telefon.
+
+Semua teks antara muka melalui `tr()` dalam `public/ui-copy.js`. Kunci ialah teks asal dalam bahasa Inggeris. Tambah terjemahan Melayu bagi setiap teks baharu, jika tidak `npm test` akan gagal. Nama pemain, arena dan skin tidak diterjemah.
+
+Panel dan tajuk dalam `public/ui-art.js` dilukis sekali melalui `still()` dan digunakan semula supaya menu kekal ringan. Gunakan `still()` hanya untuk lukisan yang tidak bergerak.
 
 `public/phone.js` mengurus skrin penuh, pemasangan dan butang kembali. `public/manifest.webmanifest` dan `public/icons/` membolehkan game dipasang pada skrin utama telefon.
 

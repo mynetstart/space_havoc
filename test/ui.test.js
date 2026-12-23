@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { tr, setLanguage, language } from '../public/ui-copy.js'
 
 test('language changes are live and the interface falls back to English', () => {
@@ -23,4 +24,21 @@ test('only the surrounding phrase changes when a player or item has a translated
   assert.equal(tr('{n} left', { n: 0 }), 'Tinggal 0')
   setLanguage('en')
   assert.equal(tr('Match starts in {n}', { n: 5 }), 'Starting in 5s')
+})
+
+test('every phrase on screen has a Malay version', () => {
+  const folder = new URL('../public/', import.meta.url)
+  const phrases = new Set()
+  for (const file of readdirSync(folder).filter((f) => f.endsWith('.js')))
+    for (const [, phrase] of readFileSync(
+      new URL(file, folder),
+      'utf8',
+    ).matchAll(/\btr\(\s*'([^']+)'/g))
+      phrases.add(phrase)
+  assert.ok(phrases.size > 100)
+  setLanguage('ms')
+  const same = [...phrases].filter((phrase) => tr(phrase) === phrase)
+  setLanguage('en')
+  // The word is the same in both languages.
+  assert.deepEqual(same.sort(), ['MENU', 'Menu'])
 })

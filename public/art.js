@@ -73,6 +73,43 @@ export function beginFrame() {
   return true
 }
 canvas.addEventListener('contextrestored', wipe)
+// Menu parts that never move are painted once and then reused as pictures.
+// The size follows the screen, so a reused part is as sharp as a fresh one.
+const stills = new Map()
+export function dropStills() {
+  for (const el of stills.values()) release(el)
+  stills.clear()
+}
+onWipe(dropStills)
+export function still(name, x, y, w, h, paint) {
+  const key = name + '|' + w + '|' + h + '|' + ratio
+  let el = stills.get(key)
+  if (el) stills.delete(key)
+  else {
+    el = layer(Math.ceil(w * ratio), Math.ceil(h * ratio))
+    const main = c
+    c = el.getContext('2d')
+    c.scale(ratio, ratio)
+    c.lineJoin = 'round'
+    paint()
+    c = main
+  }
+  // The most recently used picture is last, so the first one can go.
+  stills.set(key, el)
+  if (stills.size > 14) {
+    const [oldest, unused] = stills.entries().next().value
+    release(unused)
+    stills.delete(oldest)
+  }
+  // Whole pixels keep the edges crisp.
+  const m = c.getTransform()
+  const left = Math.round(m.a * x + m.e),
+    top = Math.round(m.d * y + m.f)
+  c.save()
+  c.setTransform(1, 0, 0, 1, left, top)
+  c.drawImage(el, 0, 0)
+  c.restore()
+}
 // Slow phones get a softer picture instead of an uneven one. If that does not
 // help, something else limits the speed and the sharp picture returns.
 let frames = 0,
@@ -504,7 +541,10 @@ onWipe(() => (emblem = null))
 Promise.all(
   ['40px "Lilita One"', '600 20px Fredoka'].map((f) => document.fonts.load(f)),
 ).then(
-  () => (emblem = null),
+  () => {
+    emblem = null
+    dropStills()
+  },
   () => {},
 )
 export function logo(x, y, s) {

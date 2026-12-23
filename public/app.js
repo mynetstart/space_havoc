@@ -49,6 +49,7 @@ import {
   disc,
   podium,
   portrait,
+  dropStills,
   floor,
   battlefield,
   beginFrame,
@@ -544,7 +545,7 @@ function shelves() {
   const discs = tab === 1
   const { left, width } = stand()
   if (discs && isLocked(user, item)) {
-    const label = tr('Get Plasma first')
+    const label = tr('Get {item} first', { item: discName(plasmaOf(item)) })
     const locked = button(
       label,
       left,
@@ -556,10 +557,9 @@ function shelves() {
         show('shop')
       },
       'aqua',
-      fit(label, 34, width - 96),
+      fit(label, 34, width - 84),
     )
     icon(locked, 'lock')
-    locked.setAttribute('aria-description', discName(plasmaOf(item)))
     return
   }
   const short = owned ? 0 : Math.abs(cost) - user[currency]
@@ -569,18 +569,20 @@ function shelves() {
     ? discName(selected)
     : (tab === 0 ? names : reactions())[selected]
   const action = upgrade ? tr('Upgrade') : tr('Buy')
+  const goTopUp = () => {
+    const missing = amount(Math.abs(cost) - user[currency])
+    openTopUp()
+    toast(
+      tr('You need {amount} more {currency}.', {
+        amount: missing,
+        currency: tr(currency),
+      }),
+    )
+  }
   const execute = () => {
     if (!equip(user, fieldName, key, selected, cost)) {
-      const diff = Math.abs(cost) - user[currency]
-      if (diff > 0) {
-        openTopUp()
-        toast(
-          tr('You need {amount} more {currency}.', {
-            amount: amount(diff),
-            currency: tr(currency),
-          }),
-        )
-      } else show('shop')
+      if (Math.abs(cost) > user[currency]) goTopUp()
+      else show('shop')
       return
     }
     if (shopOrigin === 'aliens' && fieldName === 'alien') pick = selected
@@ -597,7 +599,7 @@ function shelves() {
       : owned
         ? tr('Equip')
         : short > 0
-          ? tr('Top Up')
+          ? tr('Need')
           : action,
     left,
     578,
@@ -605,8 +607,7 @@ function shelves() {
     86,
     () => {
       if (owned || user.owned.includes(key)) return execute()
-      if (short > 0) return openTopUp()
-      if (user[currency] < Math.abs(cost)) return execute()
+      if (user[currency] < Math.abs(cost)) return goTopUp()
       confirmChoice(
         tr('Buy {item}?', { item: name }),
         tr('Balance after purchase') +
@@ -620,14 +621,17 @@ function shelves() {
       )
     },
     equipped ? 'worn' : short > 0 ? 'aqua' : 'lime',
-    short > 0 || upgrade ? 33 : 38,
+    short > 0 || upgrade ? 35 : 38,
   )
   if (equipped) {
     buy.disabled = true
     icon(buy, 'check')
   }
-  if (!owned && short <= 0) buy.append(money(cost, 0.95), amount(cost))
-  if (!owned && short > 0) icon(buy, 'plus')
+  if (!owned)
+    buy.append(
+      money(cost, 0.95),
+      short > 0 ? tr('{amount} more', { amount: amount(short) }) : amount(cost),
+    )
 }
 const decision = document.querySelector('#decision')
 function confirmChoice(question, detail, action, execute, cost) {
@@ -1175,6 +1179,7 @@ function begin(state) {
   lastInput = ''
   paused = false
   view = makeView()
+  dropStills()
   show('battle')
   beep(290, 0.2)
 }
@@ -1567,20 +1572,6 @@ function renderBattle(t, elapsed) {
         color,
       )
     })
-    if (!touch && g.t < 4 && !active.length) {
-      const keys =
-        'WASD  ' +
-        tr('Move') +
-        '     /     Shift  ' +
-        tr('Dash') +
-        '     /     Space  ' +
-        tr('Throw') +
-        '     /     E  ' +
-        tr('Emote')
-      const width = textWidth(keys, 22) + 52
-      box(640 - width / 2, 647, width, 49, 18, '#050c29db', '#778bca', 2)
-      text(keys, 640, 672, 22, '#e3f8ff', null)
-    }
     if (socket && t - received > 2)
       text(tr('Waiting for server…'), 640, 264, 32, gold)
   }
@@ -1697,14 +1688,7 @@ function draw(time) {
       const mid = x + w / 2
       const accent = ['#22e4ff', '#ffb020', '#e48aff', '#55ffab'][i]
       card(x, 145, w, 355, accent, arena === i)
-      tag(
-        '0' + (i + 1),
-        x + 42,
-        180,
-        arena === i ? lime : accent,
-        navyColor,
-        20,
-      )
+      tag('0' + (i + 1), x + 42, 180, arena === i ? lime : accent)
       at(
         mid,
         278 + (i === arena ? wave * 0.6 : 0),
@@ -1943,8 +1927,11 @@ function draw(time) {
       alien(p.alien, from + 102, y + 5, 0.4, 0, t, true)
       const size = fit(p.name, 30, wide - (mine ? 434 : 368))
       text(p.name, from + 148, y + 1, size, '#fff', navyColor, 5, 'left')
-      if (mine)
-        tag(tr('You'), from + 148 + textWidth(p.name, size) + 42, y, lime)
+      if (mine) {
+        const you = tr('You')
+        const end = from + 148 + textWidth(p.name, size)
+        tag(you, end + 23 + textWidth(you, 22) / 2, y, lime)
+      }
       text(p.kos, end - 180, y + 1, 30, '#ffc864')
       text(p.score, end - 80, y + 1, 36)
       c.restore()

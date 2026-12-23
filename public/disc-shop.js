@@ -382,7 +382,12 @@ export function createDiscShop({ user, button, el, choose }) {
     shopTitle(tr(discName(skin)), x, 135, 40, s.flare, s.deep)
     c.save()
     c.translate(x, 520)
-    box(-122, -20, 244, 40, 20, '#0a0b2ee8', '#62579d', 1.6)
+    const hint = tr('Drag to rotate'),
+      half = textWidth(hint, 22) / 2 + 44
+    box(-half, -20, half * 2, 40, 20, '#0a0b2ee8', '#62579d', 1.6)
+    text(hint, 16, 1, 22, '#dfdcff', null)
+    // The arrow is drawn 93 left of its own origin.
+    c.translate(121 - half, 0)
     c.beginPath()
     c.ellipse(-93, 0, 12, 5, 0, 0.6, TAU - 0.32)
     c.strokeStyle = '#52ebff'
@@ -397,7 +402,6 @@ export function createDiscShop({ user, button, el, choose }) {
       '#52ebff',
       2.2,
     )
-    text(tr('Drag to rotate'), 16, 1, 22, '#dfdcff', null)
     c.restore()
     for (let i = 0; i < count; i++) drawCard(i)
   }
