@@ -40,10 +40,17 @@ test('one disc knocks out an opponent until the next round without awarding a wi
   const g = setup()
   g.ps[1].y = g.ps[0].y - 180
   step(g, [{ ...empty(), fire: true }])
-  for (let i = 0; i < 28; i++) step(g, [])
+  let hit
+  for (let i = 0; i < 28; i++) {
+    step(g, [])
+    hit ||= g.events.find((e) => e.type === 'hit')
+  }
   assert.equal(g.ps[1].alive, false)
   assert.equal(g.ps[0].kos, 1)
   assert.equal(g.ps[0].score, 0)
+  // Clients cut the alien along the flight path, here almost straight up.
+  assert.equal(hit.by, 0)
+  assert.ok(Math.abs(hit.angle + Math.PI / 2) < 0.4)
   const p = g.ps[1],
     x = p.x
   for (let i = 0; i < 60; i++)

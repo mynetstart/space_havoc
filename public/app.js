@@ -13,6 +13,7 @@ import {
 import { createDiscShop, shopCard, shopTitle } from './disc-shop.js'
 import { createTopUp } from './top-up.js'
 import { createFriends } from './social.js'
+import { sceneTime } from './slice.js'
 import {
   names,
   colors,
@@ -55,6 +56,8 @@ import {
 
 const ui = document.querySelector('#ui')
 let focus = 0
+// When the followed player was knocked out. The camera stays for the scene.
+let fallen = 0
 function spectateNext() {
   for (let n = 1; n <= g.ps.length; n++) {
     const next = (focus + n) % g.ps.length
@@ -140,7 +143,7 @@ function icon(b, name) {
   return b
 }
 let audio
-function beep(hz = 510, len = 0.09) {
+function beep(hz = 510, len = 0.09, wait = 0) {
   if (!user.sound) return
   try {
     audio ??= new AudioContext()
@@ -148,18 +151,50 @@ function beep(hz = 510, len = 0.09) {
       vol = audio.createGain()
     osc.connect(vol)
     vol.connect(audio.destination)
-    osc.frequency.value = hz
-    osc.frequency.exponentialRampToValueAtTime(
-      hz * 1.5,
-      audio.currentTime + len,
-    )
-    vol.gain.setValueAtTime(0.05, audio.currentTime)
-    vol.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + len)
-    osc.start()
-    osc.stop(audio.currentTime + len)
+    const start = audio.currentTime + wait
+    osc.frequency.setValueAtTime(hz, start)
+    osc.frequency.exponentialRampToValueAtTime(hz * 1.5, start + len)
+    vol.gain.setValueAtTime(0.05, start)
+    vol.gain.exponentialRampToValueAtTime(0.0001, start + len)
+    osc.start(start)
+    osc.stop(start + len)
+  } catch {}
+}
+// Filtered noise: a swish for the blade and a splat for the goo.
+let hiss
+function noise(from, to, len, level, wait = 0) {
+  if (!user.sound) return
+  try {
+    audio ??= new AudioContext()
+    if (!hiss) {
+      hiss = audio.createBuffer(1, audio.sampleRate / 2, audio.sampleRate)
+      const data = hiss.getChannelData(0)
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    }
+    const source = audio.createBufferSource(),
+      band = audio.createBiquadFilter(),
+      vol = audio.createGain(),
+      start = audio.currentTime + wait
+    source.buffer = hiss
+    source.connect(band)
+    band.connect(vol)
+    vol.connect(audio.destination)
+    band.type = 'bandpass'
+    band.frequency.setValueAtTime(from, start)
+    band.frequency.exponentialRampToValueAtTime(to, start + len)
+    vol.gain.setValueAtTime(level, start)
+    vol.gain.exponentialRampToValueAtTime(0.0001, start + len)
+    source.start(start)
+    source.stop(start + len)
   } catch {}
 }
 function cue(type, point) {
+  if (type === 'slice') {
+    noise(6800, 1500, 0.13, 0.2)
+    noise(1100, 210, 0.3, 0.34, 0.1)
+    noise(700, 160, 0.2, 0.22, 0.8)
+    return
+  }
   const tones = {
     throw: [225, 0.1],
     power: [790, 0.28],
@@ -853,9 +888,11 @@ function connect(create) {
         focus = me
         beep(360, 0.18)
       }
+      if (old.ps[focus].alive && !g.ps[focus].alive) fallen = received
       if (g.ps[me].alive) focus = me
-      else if (!g.ps[focus].alive) spectateNext()
-      if (ended) beep(g.winner === me ? 855 : 320, 0.3)
+      else if (!g.ps[focus].alive && received - fallen > sceneTime)
+        spectateNext()
+      if (ended) beep(g.winner === me ? 855 : 320, 0.3, sceneTime)
       if (nextRound || dropped || ended) show('battle')
     }
   }
@@ -1127,7 +1164,9 @@ function renderBattle(t, elapsed) {
   const roundColor = extra ? gold : cyan
   const closing = secs <= closeTime
   hud({ label, roundColor, secs, closing, alive, t })
-  if (!paused && g.breakTime) {
+  // Let the last cut play out before the banner covers it.
+  const cutting = view.runners.some((r) => r.slice?.age < sceneTime)
+  if (!paused && g.breakTime && !cutting) {
     const champion = g.champion >= 0
     const idx = champion ? g.champion : g.winner
     const decide = g.round >= regulation && !champion
@@ -1173,6 +1212,8 @@ function renderBattle(t, elapsed) {
         ? 'Tiebreak'
         : 'Round ' + (g.round + 1)
     text(next + ' in ' + Math.ceil(g.breakTime) + 's', 640, 494, 22)
+  } else if (!paused && g.breakTime) {
+    // Nothing covers the scene.
   } else if (!paused && g.t < 0) {
     box(355, 190, 570, 64, 30, '#0b0d32eb', roundColor, 2)
     box(324, 402, 632, 53, 23, '#090c2de8', '#9174ec', 2)
@@ -1221,7 +1262,7 @@ function renderBattle(t, elapsed) {
       box(640 - w / 2, 128, w, 44, 22, '#4d0c37f2', '#ff557e', 3)
       text(warn, 640, 151, 26, danger ? '#fff' : '#ffdf79')
     }
-    if (!meAlive) {
+    if (!meAlive && g.ps[focus].alive) {
       box(280, 604, 514, 76, 29, '#090e32ef', colors[g.ps[focus].alien], 3)
       text(
         extra ? 'Tiebreak  •  Spectating' : 'Knocked out  •  Spectating',

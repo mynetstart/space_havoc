@@ -6,7 +6,7 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 
 ## Format perlawanan
 
-- Setiap pemain ada satu nyawa setiap pusingan. Cakera yang mengenai sasaran tanpa perlindungan menyingkirkannya sehingga pusingan seterusnya. Pemain yang tersingkir boleh menonton dan menggunakan Next atau Space untuk menukar kamera.
+- Setiap pemain ada satu nyawa setiap pusingan. Cakera yang mengenai sasaran tanpa perlindungan menyingkirkannya sehingga pusingan seterusnya. Cakera membelah alien mengikut arah lontaran, dan kamera menunggu sebentar sebelum bertukar. Pemain yang tersingkir boleh menonton dan menggunakan Next atau Space untuk menukar kamera.
 - Pemain terakhir yang bertahan mendapat satu mata. KO direkodkan berasingan. Jika semua pemain terakhir tersingkir serentak, tiada mata diberikan.
 - Tiga pusingan dimainkan sepenuhnya. Jika mata tertinggi seri, hanya pemain yang berkongsi kedudukan pertama masuk ke pusingan tambahan. Pusingan tambahan diulang sehingga ada seorang pemenang.
 - Setiap pusingan biasa berlangsung sehingga 50 saat. Pusingan tambahan berlangsung sehingga 36 saat. Dalam 22 saat terakhir, ikut bulatan pada radar dan kekal di dalam zon selamat yang semakin kecil. Keluar dari bulatan menyebabkan penyingkiran.

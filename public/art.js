@@ -1,7 +1,8 @@
 import { firstRemix, remixes, isRemix } from './discs.js'
 import { drawRemix, remixTrail, flare } from './forge.js'
 import { layer, onWipe, wipe, release } from './layers.js'
-import { actor } from './rig.js'
+import { actor, tilt } from './rig.js'
+import { slice, play as playSlice, drawPools, drawSlice } from './slice.js'
 import { universe } from './space.js'
 import {
   colors,
@@ -61,6 +62,7 @@ export function shade(color) {
 resizeCanvas()
 window.addEventListener('resize', resizeCanvas)
 const tau = Math.PI * 2
+const ease = (k) => k * k * (3 - 2 * k)
 const white = '#fff',
   navy = '#090e30'
 function grad(g, colors) {
@@ -1035,6 +1037,9 @@ export function makeView() {
     feed: [],
     shake: 0,
     boost: 0,
+    near: 0.55,
+    punch: 0,
+    last: null,
     runners: [0, 1, 2, 3].map(() => ({
       run: 0,
       cast: 0,
@@ -1045,7 +1050,6 @@ export function makeView() {
   }
 }
 // Both projection and inverse pointer mapping use the same camera tilt.
-const tilt = 0.775
 export function aimAngle(view, player, x, y) {
   const dx = (x - view.sx) / view.zoom + view.x - player.x,
     dy = (y - view.sy) / (view.zoom * tilt) + view.y - player.y
@@ -1075,9 +1079,11 @@ function sparkles(view, t, who) {
     if (life > 1) continue
     const hit = e.type === 'hit',
       r = (hit ? 90 : 50) * Math.sqrt(life)
+    const stars = hit && e.by >= 0 ? 0 : hit ? 17 : 8
     c.globalAlpha = 1 - life
-    oval(e.x, e.y - 19, r, r * 0.79, null, e.color, 6 * (1 - life) + 0.1)
-    for (let j = 0; j < (hit ? 17 : 8); j++) {
+    if (stars)
+      oval(e.x, e.y - 19, r, r * 0.79, null, e.color, 6 * (1 - life) + 0.1)
+    for (let j = 0; j < stars; j++) {
       const angle = j * 2.39 + e.id,
         rad = r * (0.66 + 0.22 * (j % 4))
       star(
@@ -1094,7 +1100,8 @@ function sparkles(view, t, who) {
         word,
         clamp(e.x, view.x - 465 / view.zoom, view.x + 465 / view.zoom),
         clamp(
-          e.y - 67 - life * 64,
+          // Keep the word above an alien that is being cut.
+          e.y - (hit && e.by >= 0 ? 165 : 67) - life * 64,
           view.y - 233 / (view.zoom * tilt),
           view.y + 157 / (view.zoom * tilt),
         ),
@@ -1185,12 +1192,15 @@ function warning(g, me, t) {
 }
 export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
   keepDeck(g.arena)
-  const hero = g.ps[focus] || g.ps[me]
+  // The cut that ends a round is always in the picture.
+  const hero = (motion && g.breakTime && view.last) || g.ps[focus] || g.ps[me]
   const factor = 1 - Math.exp(-elapsed * 8)
   const approach = clamp((g.t + 1.65) / 1.25, 0, 1)
-  const blend = motion ? approach * approach * (3 - 2 * approach) : 1
-  view.zoom = 0.47 + blend * (g.ps[me].alive ? 0.55 : 0.4)
+  const blend = motion ? ease(approach) : 1
   const pan = motion ? factor : 1
+  view.near += ((focus === me ? 0.55 : 0.4) - view.near) * pan
+  view.punch = Math.max(0, view.punch - elapsed * 1.5)
+  view.zoom = 0.47 + blend * view.near + 0.16 * ease(view.punch)
   view.x += (hero.x * 0.8 * blend - view.x) * pan
   view.y += (hero.y * 0.82 * blend - view.y) * pan
   view.particles = view.particles.filter((e) => t - e.birth < e.duration)
@@ -1203,6 +1213,23 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     if (e.type === 'hit') {
       if (e.by >= 0) view.runners[e.by].score = 1
       if (e.who === me || e.by === me) view.shake = e.by === me ? 4 : 7
+      if (e.by >= 0) {
+        const p = g.ps[e.who],
+          by = g.ps[e.by],
+          r = view.runners[e.who]
+        r.slice = slice({
+          id: p.alien,
+          x: e.x,
+          y: e.y,
+          angle: e.angle ?? Math.atan2(e.y - by.y, e.x - by.x),
+          yaw: r.yaw,
+          calm: !motion,
+        })
+        view.last = { x: e.x, y: e.y }
+        if (motion && (e.who === me || e.who === focus || e.by === me))
+          view.punch = 1
+        if (e.who === me || e.who === focus || e.by === me) play('slice')
+      }
     }
     if (e.type === 'dash') view.runners[e.who].after = []
     if (e.who === me || e.by === me) play(e.type, e.by === me)
@@ -1224,13 +1251,21 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     c.scale(1, tilt)
     c.translate(-view.x, -view.y)
     floor(g.arena, Math.max(0, g.t))
+    for (const { slice } of view.runners)
+      if (slice) {
+        playSlice(slice, elapsed)
+        drawPools(c, slice)
+      }
     ring(g, t)
     for (const k of g.pickups) pickup(k, t)
     for (const i of [0, 1, 2, 3].sort((a, b) => g.ps[a].y - g.ps[b].y)) {
       const p = g.ps[i],
         r = view.runners[i],
         col = colors[p.alien]
-      if (!p.alive) continue
+      if (!p.alive) {
+        if (r.slice) drawSlice(c, r.slice, t)
+        continue
+      }
       const travel = Math.hypot((r.x ?? p.x) - p.x, (r.y ?? p.y) - p.y)
       r.x = p.x
       r.y = p.y
@@ -1481,7 +1516,18 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     if (e.by >= 0) alien(g.ps[e.by].alien, 48, y + 2, 0.2, 0, t, true)
     else text('ZONE', 50, y, 16, '#ff9db4')
     text('KO', 89, y, 20, '#ffc864')
-    alien(g.ps[e.who].alien, 128, y + 2, 0.2, 0, t, true)
+    // A disc leaves the portrait in two halves as well.
+    for (const d of e.by >= 0 ? [-1, 1] : [0]) {
+      c.save()
+      if (d) {
+        c.translate(d * 2.5, d * 2)
+        c.beginPath()
+        c.rect(128, y - 24, d * 30, 48)
+        c.clip()
+      }
+      alien(g.ps[e.who].alien, 128, y + 2, 0.2, 0, t, true)
+      c.restore()
+    }
     c.restore()
   })
 }

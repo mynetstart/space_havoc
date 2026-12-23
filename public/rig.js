@@ -1,6 +1,16 @@
 import { colors } from './game.js'
 import { layer, onWipe } from './layers.js'
 
+// The camera looks down on the arena, so the floor is this much shorter.
+export const tilt = 0.775
+export const accents = [
+  '#178cff',
+  '#4ccc27',
+  '#ed21a6',
+  '#ff5123',
+  '#7a36fc',
+  '#fa3865',
+]
 // Matcaps bake a key, a cool edge light and bounced violet light into
 // reusable spheres. All the articulated parts share the same small cache.
 const materials = new Map()
@@ -50,10 +60,8 @@ function surface(hex) {
 }
 export function actor(c, id, x, y, size, pose, t, portrait, action) {
   const hue = colors[id],
-    accent = ['#178cff', '#4ccc27', '#ed21a6', '#ff5123', '#7a36fc', '#fa3865'][
-      id
-    ]
-  const { cast = 0, run = 0, look = 0, stun = 0 } = action
+    accent = accents[id]
+  const { cast = 0, run = 0, look = 0, stun = 0, shock = false } = action
   const step = Math.sin(t * 15) * run,
     idle = Math.sin(t * 2.9 + id)
   const yaw = portrait
@@ -200,7 +208,7 @@ export function actor(c, id, x, y, size, pose, t, portrait, action) {
     c.translate(Math.sin(theta) * (rx - 7 * Math.abs(si)), lift + Math.cos(theta) * 44 * sp)
     c.rotate(ex * 0.003 - 0.11 * si)
     c.scale(k * Math.max(0.16, Math.cos(theta) ** 0.66), k * cp)
-    const blink = portrait
+    const blink = portrait || shock
       ? 1
       : Math.min(1, Math.abs(((t + 0.61 * id) % 4.67) - 2.4) * 12)
     if (stun || blink < 0.44) {
@@ -264,13 +272,16 @@ export function actor(c, id, x, y, size, pose, t, portrait, action) {
   c.scale(co, cp)
   c.rotate(-si * 0.23)
   c.beginPath()
-  c.moveTo(-16, -1)
-  c.quadraticCurveTo(0, 3, 16, -1)
-  c.bezierCurveTo(12, 17, -11, 17, -16, -1)
+  if (shock) c.ellipse(0, 7, 11, 13, 0, 0, Math.PI * 2)
+  else {
+    c.moveTo(-16, -1)
+    c.quadraticCurveTo(0, 3, 16, -1)
+    c.bezierCurveTo(12, 17, -11, 17, -16, -1)
+  }
   c.fillStyle = '#341130'
   c.fill()
   c.clip()
-  oval(1, 12, 10, 5, '#ff607f')
-  oval(-1, 0, 8, 3.3, '#fff')
+  oval(1, shock ? 16 : 12, 10, 5, '#ff607f')
+  if (!shock) oval(-1, 0, 8, 3.3, '#fff')
   c.restore()
 }

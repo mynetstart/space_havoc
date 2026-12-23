@@ -94,7 +94,7 @@ export const dashTime = 2.6
 // arc through the point the player actually aimed at.
 export const bend = (d, range) =>
   (Math.min(d, range) * discTurn) / (2 * discSpeed)
-function event(g, type, p, point = p, by = -1, kind) {
+function event(g, type, p, point = p, by = -1, kind, angle) {
   g.events.push({
     id: ++g.sequence,
     type,
@@ -103,6 +103,7 @@ function event(g, type, p, point = p, by = -1, kind) {
     y: point.y,
     by,
     kind,
+    angle,
     t: g.t,
   })
 }
@@ -192,15 +193,16 @@ function closeRound(g) {
   const leaders = g.ps.filter((p) => p.score === best)
   if (g.round >= regulation && leaders.length === 1)
     g.champion = g.ps.indexOf(leaders[0])
-  g.breakTime = 2.8
+  g.breakTime = 3.2
 }
 
-function knockOut(g, p, by) {
+// The angle is the flight path of the disc that made the cut.
+function knockOut(g, p, { by, angle }) {
   p.alive = false
   p.disc = null
   p.boost = p.shield = p.power = p.guard = p.mega = 0
   if (by >= 0) g.ps[by].kos++
-  event(g, 'hit', p, p, by)
+  event(g, 'hit', p, p, by, undefined, angle)
 }
 
 export function hazard(arena, t) {
@@ -290,7 +292,9 @@ function bot(g, p, i) {
   // Sidestep an incoming disc, and sometimes spend the dash on it.
   const danger = threat(g, p, 380)
   if (danger && edge > 120) {
-    const side = Math.sin(danger.angle - Math.atan2(p.y - danger.y, p.x - danger.x))
+    const side = Math.sin(
+      danger.angle - Math.atan2(p.y - danger.y, p.x - danger.x),
+    )
     dir = danger.angle + (side > 0 ? -1 : 1) * 1.5
   }
   const avoid =
@@ -354,13 +358,14 @@ function fly(g, p, hits) {
       }
       continue
     }
+    const cut = d.angle
     d.age = Math.max(d.age, range)
     if (hits.has(q)) break
     if (q.guard) {
       q.guard = 0
       q.shield = 0.9
       event(g, 'block', q, q, g.ps.indexOf(p))
-    } else hits.set(q, g.ps.indexOf(p))
+    } else hits.set(q, { by: g.ps.indexOf(p), angle: cut })
     break
   }
 }
@@ -371,7 +376,8 @@ function clash(g) {
     for (const q of live.slice(i + 1)) {
       if (dist(p.disc, q.disc) > 38) continue
       event(g, 'clash', p, p.disc, g.ps.indexOf(q))
-      for (const o of [p, q]) o.disc.age = Math.max(o.disc.age, reach(o.disc.mega))
+      for (const o of [p, q])
+        o.disc.age = Math.max(o.disc.age, reach(o.disc.mega))
     }
 }
 export function step(g, inputs) {
@@ -485,12 +491,12 @@ export function step(g, inputs) {
       if (p.mega) p.disc.mega = true
       event(g, 'throw', p)
     }
-    if (dist(p, g.center) > radius || radius === 0) hits.set(p, -1)
+    if (dist(p, g.center) > radius || radius === 0) hits.set(p, { by: -1 })
   }
   // Resolve the full simulation tick together. Opponents can knock each
   // other out simultaneously, including on the very last throw.
   for (const p of g.ps) if (p.alive && p.disc) fly(g, p, hits)
   clash(g)
-  for (const [victim, by] of hits) knockOut(g, victim, by)
+  for (const [victim, hit] of hits) knockOut(g, victim, hit)
   closeRound(g)
 }
