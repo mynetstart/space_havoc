@@ -18,6 +18,9 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 - **Quick Play** — Terus cari pemain awam menggunakan alien yang dipilih. Tukar watak melalui Aliens sebelum bermain. Pelayan memilih arena secara rawak. Apabila empat orang masuk, perlawanan terus bermula. Jika selepas enam saat masih ada tempat kosong, bot mengisinya. Tekan Cancel untuk keluar semasa menunggu. Play Again mencari kumpulan baharu.
 - **Kamera dan radar** — Kamera ikut watak anda selepas kiraan mula. Lingkaran putih pada radar menandakan kedudukan anda. Berlindung di belakang penghadang untuk memintas lontaran lawan. Cakera yang berpatah balik boleh menembusi penghadang.
 - **Pratonton watak** — Dalam menu Aliens, seret watak ke kiri atau kanan untuk melihatnya dari sudut lain. Dengan papan kekunci, fokus pada watak dan tekan anak panah kiri atau kanan.
+- **Skrin penuh** — Pada Android, ketikan pertama membuka skrin penuh. Matikan suis Full screen dalam Settings jika tidak mahu.
+- **Pasang sebagai app** — Tekan Install app dalam Settings. Pada iPhone, tekan Share dalam Safari, kemudian Add to Home Screen.
+- **Butang kembali telefon** — Menutup satu skrin. Semasa perlawanan, ia membuka menu dahulu.
 - **Animasi** — Matikan suis Effects dalam Settings untuk mengurangkan zarah, gegaran dan gerakan kamera.
 - **Hos** — Pilih Friends → Create Room, pilih alien dan arena, kemudian tekan Create Room. Kongsi kod enam aksara atau gunakan Copy link. Tunggu rakan masuk sebelum menekan Start.
 - **Rakan** — Buka pautan jemputan atau pilih Friends → Join Room. Pilih alien, tekan Ready dan sahkan kod bilik.
@@ -100,6 +103,10 @@ Cloudflare Worker menghidangkan fail statik dari `public/` dan menghalakan WebSo
 
 `public/net.js` menyembunyikan kelewatan sambungan. Klien menjalankan `walk()` dan `launch()` daripada `public/game.js` untuk watak sendiri sebaik sahaja kawalan ditekan, kemudian membetulkannya mengikut keadaan daripada pelayan. Lawan dipaparkan sedikit lewat supaya gerakan mereka sekata walaupun paket tiba tidak sekata. Tukar `protocol` apabila format mesej berubah. Tab lama kemudian diminta memuat semula halaman.
 
+Skrin disusun dalam unit 1280 × 720. `public/layout.js` menyimpan ruang tambahan di kiri dan kanan pada telefon lebar, selepas ditolak notch. Butang dan panel menggunakan ruang itu melalui `side`, `columns()`, `shelf()` dan `stand()`. Tinggi butang sekurang-kurangnya 84 unit dan saiz tulisan sekurang-kurangnya 22 unit supaya selesa pada telefon.
+
+`public/phone.js` mengurus skrin penuh, pemasangan dan butang kembali. `public/manifest.webmanifest` dan `public/icons/` membolehkan game dipasang pada skrin utama telefon.
+
 Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimpan kod, ringkasan kriptografi kuki sesi, nama, pilihan alien, permintaan dan hubungan rakan. Kuki HttpOnly dikeluarkan oleh `POST /friends/session`. Status dalam talian dikira daripada sambungan WebSocket aktif. Jemputan dihantar melalui bilik peribadi yang mengesahkan keahlian pengirim, kemudian pelayan menyemak hubungan dan status penerima.
 
 - Maksimum empat pemain. Bot mengisi tempat kosong. Alien sama akan ditukar kepada alien lain yang tersedia.
@@ -111,7 +118,7 @@ Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimp
 
 ## Antara muka dan fon
 
-- Susun atur berada dalam kawasan selamat 1280 × 720 di tengah skrin. Kanvas bersambung melepasi kawasan itu sehingga ke tepi paparan, jadi skrin lebih lebar atau lebih tinggi nampak lebih banyak latar dan arena. Pelayar boleh membuang isi semua kanvas, contohnya apabila telefon menukar aplikasi. Cipta lukisan simpanan melalui `layer()` dan daftarkannya dengan `onWipe()` dalam `public/layers.js` supaya ia dilukis semula. Gunakan `bleed` dan `shade()` dalam `public/art.js` untuk lukisan yang perlu menutup seluruh skrin.
+- Susun atur asas ialah 1280 × 720 di tengah skrin. Pada telefon, butang dan panel bergerak ke ruang di tepinya. Kanvas bersambung melepasi kawasan itu sehingga ke tepi paparan, jadi skrin lebih lebar atau lebih tinggi nampak lebih banyak latar dan arena. Pelayar boleh membuang isi semua kanvas, contohnya apabila telefon menukar aplikasi. Cipta lukisan simpanan melalui `layer()` dan daftarkannya dengan `onWipe()` dalam `public/layers.js` supaya ia dilukis semula. Gunakan `bleed` dan `shade()` dalam `public/art.js` untuk lukisan yang perlu menutup seluruh skrin.
 - Tajuk, butang dan nombor menggunakan Lilita One. Teks kecil menggunakan Fredoka. Kedua-dua fon disimpan dalam `public/fonts` di bawah lesen SIL Open Font License 1.1 dan salinan lesen disertakan.
 - Warna butang ditetapkan melalui empat pemboleh ubah CSS dalam `public/style.css`. Ikon butang ialah SVG dalam `public/app.js`. Syiling, permata dan emote dilukis dalam `public/art.js`.
 - `shopCard()` dalam `public/disc-shop.js` melukis kad untuk tab Aliens, Emotes dan Top Up serta kad Disc Skins.

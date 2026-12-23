@@ -26,6 +26,7 @@ import {
 } from './discs.js'
 import { flare, sculpt, glow } from './forge.js'
 import { layer, onWipe } from './layers.js'
+import { shelf, stand } from './layout.js'
 
 const { PI, sin } = Math,
   TAU = 2 * PI
@@ -38,7 +39,6 @@ const starter = {
   deep: '#2651ee',
 }
 const model = (i) => (i === 0 ? starter : SKINS[(i - 1) % count])
-const grid = (i) => [537 + (i % 3) * 238, 126 + Math.floor(i / 3) * 216]
 
 function linear(y, h, ...colors) {
   const g = c.createLinearGradient(0, y, 0, y + h)
@@ -72,8 +72,7 @@ export function shopTitle(str, x, y, size, fill, edge) {
 // One card for every item in the shop: art, name, then price or ownership.
 export function shopCard(
   {
-    x: xx,
-    y: yy,
+    place: [x, y, w, h],
     name,
     tone,
     edge,
@@ -89,11 +88,9 @@ export function shopCard(
   { time = 0, seed = 0, badge } = {},
 ) {
   const i = seed,
-    w = 215,
-    h = 205,
     r = 24
   c.save()
-  c.translate(xx, yy)
+  c.translate(x, y)
   const width = active ? 4 : 2
   if (active) {
     c.shadowColor = '#a6ff24'
@@ -134,7 +131,7 @@ export function shopCard(
   )
   const f = 0.5 + 0.4 * sin(time * 2 + i * 4)
   for (let j = 0; j < 7; j++) {
-    const x = ((j * 41 + i * 29) % 177) + 19,
+    const x = ((j * 41 + i * 29) % (w - 38)) + 19,
       y = ((j * 17 + i * 3) % 94) + 20
     flare(c, x, y, (j % 3 ? 2.3 : 4) + f, edge + 'bf')
   }
@@ -142,37 +139,37 @@ export function shopCard(
   oval(w * 0.5, 120, 54, 7, '#0807258a')
   oval(w * 0.5, 120, 45, 4, tone + '3a')
   render(w / 2, 68 + (active ? sin(time * 2.8) * 2 : 0))
-  text(name, w / 2, 146, 24, '#ffffff', '#0a072b', 5)
-  box(w / 2 - 66, 165, 132, 31, 16, '#09092dd6', '#4a3880', 1.3)
-  if (price) text(price, w / 2, 182, 21, '#ffffff', null)
+  text(name, w / 2, 144, 26, '#ffffff', '#0a072b', 5)
+  box(w / 2 - 72, 162, 144, 35, 17, '#09092dd6', '#4a3880', 1.3)
+  if (price) text(price, w / 2, 181, 23, '#ffffff', null)
   else if (owned)
     text(
       equipped ? 'Equipped' : 'Owned',
       w / 2,
-      182,
-      19,
+      181,
+      22,
       equipped ? '#bcff31' : '#7bffff',
       null,
     )
   else {
     const label = amount(cost),
-      half = (textWidth(label, 20) + 30) / 2
-    ;(cost < 0 ? gem : coin)(w / 2 - half + 11, 181)
-    text(label, w / 2 + 15, 182, 20, cost < 0 ? '#41f2ff' : '#ffd946', null)
+      half = (textWidth(label, 23) + 31) / 2
+    ;(cost < 0 ? gem : coin)(w / 2 - half + 11, 180)
+    text(label, w / 2 + 15, 181, 23, cost < 0 ? '#41f2ff' : '#ffd946', null)
   }
   if (badge)
-    at(w - 28, 13, 1, -0.14, () => {
+    at(w - 36, 13, 1, -0.14, () => {
       box(
-        -34,
-        -14,
-        68,
-        29,
-        13,
-        linear(-14, 29, '#ff7ed3', '#ff0b90'),
+        -42,
+        -18,
+        84,
+        36,
+        16,
+        linear(-18, 36, '#ff7ed3', '#ff0b90'),
         '#fface0',
         1.8,
       )
-      text(badge, 0, 0.5, 17, 'white', '#b51e81', 2)
+      text(badge, 0, 1, 22, 'white', '#b51e81', 2)
     })
   if (locked) padlock(23, 23)
   else if (active) tick(23, 23)
@@ -198,7 +195,7 @@ export function createDiscShop({ user, button, el, choose }) {
     tilt = 0.59
     drag = null
     swap = time
-    const viewer = el('div', '', 29, 173, 464, 347, 'turntable')
+    const viewer = el('div', '', stand().x - 232, 173, 464, 347, 'turntable')
     viewer.tabIndex = 0
     viewer.setAttribute('role', 'slider')
     viewer.setAttribute('aria-label', 'Rotate disc')
@@ -243,25 +240,24 @@ export function createDiscShop({ user, button, el, choose }) {
       ['Remix', firstRemix + variant],
     ]
     choices.forEach(([label, next], i) => {
-      const [x] = grid(i)
+      const [x, , w] = shelf(i)
       const active = family === i
       const b = button(
         label,
         x,
-        580,
-        215,
-        81,
+        578,
+        w,
+        86,
         () => choose(next),
         active ? 'aqua' : '',
-        29,
+        31,
       )
       b.setAttribute('aria-pressed', String(active))
     })
     cards.length = 0
     SKINS.forEach((s, i) => {
-      const n = slot(i),
-        [x, y] = grid(i)
-      const b = button('', x, y, 215, 205, () => choose(n), 'tile')
+      const n = slot(i)
+      const b = button('', ...shelf(i), () => choose(n), 'tile')
       b.setAttribute('aria-label', discName(n))
       b.setAttribute('aria-pressed', String(skin === n))
       b.setAttribute(
@@ -312,13 +308,12 @@ export function createDiscShop({ user, button, el, choose }) {
       (326 * r) / 142,
     )
   }
-  function drawCard(i, x, y) {
+  function drawCard(i) {
     const { name, tone, edge } = SKINS[i],
       n = slot(i)
     shopCard(
       {
-        x,
-        y,
+        place: shelf(i),
         name,
         tone,
         edge,
@@ -335,7 +330,7 @@ export function createDiscShop({ user, button, el, choose }) {
   }
   function showcase() {
     const s = model(skin),
-      x = 263,
+      { x } = stand(),
       y = 309 + sin(time * 2.1) * 5
     c.save()
     c.translate(0, -32)
@@ -397,24 +392,24 @@ export function createDiscShop({ user, button, el, choose }) {
     shopTitle(discName(skin), x, 135, 40, s.flare, s.deep)
     c.save()
     c.translate(x, 520)
-    box(-110, -17, 220, 35, 18, '#0a0b2ee8', '#62579d', 1.6)
+    box(-122, -20, 244, 40, 20, '#0a0b2ee8', '#62579d', 1.6)
     c.beginPath()
-    c.ellipse(-83, 0, 12, 5, 0, 0.6, TAU - 0.32)
+    c.ellipse(-93, 0, 12, 5, 0, 0.6, TAU - 0.32)
     c.strokeStyle = '#52ebff'
     c.lineWidth = 2
     c.stroke()
     path(
       [
-        [-76, -7],
-        [-71, -1],
-        [-78, 0],
+        [-86, -7],
+        [-81, -1],
+        [-88, 0],
       ],
       '#52ebff',
       2.2,
     )
-    text('Drag to rotate', 16, 0, 19, '#dfdcff', null)
+    text('Drag to rotate', 16, 1, 22, '#dfdcff', null)
     c.restore()
-    for (let i = 0; i < count; i++) drawCard(i, ...grid(i))
+    for (let i = 0; i < count; i++) drawCard(i)
   }
   function draw(dt) {
     c.save()

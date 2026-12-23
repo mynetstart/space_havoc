@@ -12,6 +12,7 @@ import {
   portrait,
 } from './art.js'
 import { colors, arenas } from './game.js'
+import { side } from './layout.js'
 
 const cyan = '#22e4ff',
   lime = '#afff38',
@@ -22,6 +23,16 @@ const color = [lime, cyan, gold, '#aba8db']
 const pretty = (id) => id.slice(0, 4) + ' ' + id.slice(4)
 const onList = (page) => page === 'mode' || page === 'invite'
 const socialCode = 'Friend code'
+
+// The player's own card is on the left and the list fills the rest.
+const own = () => 49 - side.left
+const panel = () => ({
+  x: 489 - side.left,
+  w: 739 + side.left + side.right,
+  end: 1228 + side.right,
+})
+const rowHeight = 108
+const row = (i) => 277 + i * rowHeight
 
 export function createFriends({
   button,
@@ -256,12 +267,14 @@ export function createFriends({
     if (!onList(page)) return
     if (page === 'invite') {
       back(toLobby)
-      button('Back to room', 78, 558, 335, 88, toLobby, 'aqua', 34)
+      button('Back to room', own() + 29, 566, 338, 92, toLobby, 'aqua', 36)
     } else {
-      button('Create Room', 78, 472, 335, 88, () => openRoom(false), 'lime', 36)
-      button('Join Room', 78, 575, 335, 80, () => openRoom(true), '', 33)
+      const x = own() + 29
+      button('Create Room', x, 464, 338, 92, () => openRoom(false), 'lime', 38)
+      button('Join Room', x, 570, 338, 88, () => openRoom(true), '', 36)
     }
-    input = field('', socialCode, 525, 574, 372, 12)
+    const { x, w, end } = panel()
+    input = field('', socialCode, x + 32, 577, w - 372, 12)
     input.className = 'friend-input'
     input.spellcheck = false
     const submit = () => {
@@ -274,7 +287,17 @@ export function createFriends({
     input.onkeydown = (e) => {
       if (e.key === 'Enter') submit()
     }
-    icon(button('Add friend', 918, 574, 275, 77, submit, 'aqua', 31), 'plus')
+    const add = button(
+      'Add friend',
+      end - 320,
+      577,
+      288,
+      86,
+      submit,
+      'aqua',
+      34,
+    )
+    icon(add, 'plus')
     refresh()
   }
   function result(m) {
@@ -298,10 +321,10 @@ export function createFriends({
     }
     const copy = control(
       ready() ? pretty(self) : 'Connecting…',
-      79,
-      376,
-      334,
-      74,
+      own() + 29,
+      358,
+      338,
+      86,
       async () => {
         if (!ready()) return message('Reconnecting to friends…')
         try {
@@ -336,117 +359,136 @@ export function createFriends({
       confirmId = null
       refresh()
     }
+    const { x, end } = panel()
     control(
       'Friends  ' + friends.length,
-      525,
-      139,
-      246,
-      68,
+      x + 32,
+      127,
+      226,
+      84,
       () => change(false),
       requests ? '' : 'aqua',
-      28,
+      30,
     )
     control(
       'Requests  ' + others.length,
-      785,
-      139,
-      257,
-      68,
+      x + 270,
+      127,
+      244,
+      84,
       () => change(true),
       requests ? 'aqua' : '',
-      28,
+      30,
     )
     if (list.length > 3) {
       for (const [i, dir] of [-1, 1].entries()) {
         const b = iconButton(
           dir < 0 ? 'previous' : 'next',
           dir < 0 ? 'Previous page' : 'Next page',
-          1058 + i * 72,
-          140,
-          64,
-          66,
+          end - 212 + i * 92,
+          127,
+          84,
+          84,
           () => {
             offset += 3 * dir
             refresh()
           },
           'contact',
-          28,
+          32,
         )
         b.disabled = dir < 0 ? !offset : offset + 3 >= list.length
       }
     }
     visible = ready() ? list.slice(offset, offset + 3) : []
     visible.forEach((p, i) => {
-      const y = 237 + i * 109
+      const y = row(i) - 42
       if (p.kind === 'received') {
         control(
           'Accept',
-          877,
+          end - 351,
           y,
-          166,
-          70,
+          158,
+          84,
           () => send('accept', p.id),
           'lime',
+          31,
+        )
+        control(
+          'Decline',
+          end - 185,
+          y,
+          146,
+          84,
+          () => send('remove', p.id),
+          '',
           28,
         )
-        control('Decline', 1053, y, 139, 70, () => send('remove', p.id), '', 25)
       } else if (p.kind === 'sent') {
-        control('Cancel', 994, y, 190, 70, () => send('remove', p.id), '', 27)
+        control(
+          'Cancel',
+          end - 229,
+          y,
+          190,
+          84,
+          () => send('remove', p.id),
+          '',
+          30,
+        )
       } else if (confirmId === p.id) {
         control(
           'Remove',
-          877,
+          end - 351,
           y,
-          170,
-          70,
+          168,
+          84,
           () => {
             confirmId = null
             send('remove', p.id)
           },
           'remove',
-          27,
+          30,
         )
         control(
           'Keep',
-          1059,
+          end - 175,
           y,
-          128,
-          70,
+          136,
+          84,
           () => {
             confirmId = null
             refresh()
           },
           '',
-          26,
+          30,
         )
       } else {
         if (p.status === 'Online') {
           const waiting = invited.get(p.id) > Date.now()
           const btn = control(
             waiting ? 'Sent' : 'Invite',
-            919,
+            end - 317,
             y,
-            174,
-            70,
+            182,
+            84,
             () => invite(p.id),
             waiting ? '' : 'lime',
-            30,
+            34,
           )
           btn.disabled = waiting
         }
         iconButton(
           'close',
           'Remove ' + p.name,
-          1114,
+          end - 123,
           y,
-          68,
-          70,
+          84,
+          84,
           () => {
             confirmId = p.id
             refresh()
           },
           'contact',
-          26,
+          30,
         )
       }
     })
@@ -460,37 +502,48 @@ export function createFriends({
       (p) => p.kind === 'friend' && p.status !== 'Offline',
     ).length
     const label = ready() ? online + ' online' : 'Connecting'
-    const w = textWidth(label, 22) + 62
-    box(1228 - w, 28, w, 52, 26, '#0b0d33e6', '#5d58c4', 3)
-    oval(1228 - w + 26, 54, 7, 7, net)
-    text(label, 1228 - w + 43, 55, 22, net, null, 0, 'left')
-    box(49, 118, 396, 575, 38, '#07061f')
-    box(489, 118, 739, 575, 38, '#07061f')
-    box(49, 111, 396, 575, 38, '#1a1450f5', '#5d58c4', 3)
-    box(489, 111, 739, 575, 38, '#1a1450f5', '#5d58c4', 3)
-    podium(247, 262, 0.2, colors[user.alien])
-    alien(user.alien, 247, 195 + wave * 0.5, 0.66, 0.6, t)
-    text(playerName(), 247, 316, fit(playerName(), 32, 340), colors[user.alien])
-    text('Your friend code', 247, 357, 21, '#c9c4ff', null)
+    const { x: left, w: wide, end } = panel(),
+      card = own(),
+      me = card + 198,
+      mid = left + wide / 2
+    const w = textWidth(label, 23) + 62
+    box(end - w, 28, w, 54, 27, '#0b0d33e6', '#5d58c4', 3)
+    oval(end - w + 26, 55, 7, 7, net)
+    text(label, end - w + 43, 56, 23, net, null, 0, 'left')
+    box(card, 118, 396, 575, 38, '#07061f')
+    box(left, 118, wide, 575, 38, '#07061f')
+    box(card, 111, 396, 575, 38, '#1a1450f5', '#5d58c4', 3)
+    box(left, 111, wide, 575, 38, '#1a1450f5', '#5d58c4', 3)
+    podium(me, 248, 0.2, colors[user.alien])
+    alien(user.alien, me, 181 + wave * 0.5, 0.66, 0.6, t)
+    text(playerName(), me, 299, fit(playerName(), 32, 340), colors[user.alien])
+    text('Your friend code', me, 337, 23, '#c9c4ff', null)
     if (page === 'invite') {
-      text('Room code', 247, 488, 21, '#c9c4ff', null)
-      text(roomCode, 247, 523, 40, lime)
+      text('Room code', me, 482, 23, '#c9c4ff', null)
+      text(roomCode, me, 521, 42, lime)
     }
     if (!visible.length) {
       for (const d of [-1, 1]) {
-        alien(d < 0 ? 1 : 2, 862 + 100 * d, 300 + d * wave, 0.65, 0.95, t + d)
-        star(860 + 179 * d, 284 - d * wave, 10, gold)
-        star(860 + 144 * d, 352 + d * wave, 6, cyan)
+        alien(
+          d < 0 ? 1 : 2,
+          mid + 2 + 100 * d,
+          312 + d * wave,
+          0.65,
+          0.95,
+          t + d,
+        )
+        star(mid + 179 * d, 296 - d * wave, 10, gold)
+        star(mid + 144 * d, 364 + d * wave, 6, cyan)
       }
-      disc(863, 304 + wave, 0.51, 0, t)
+      disc(mid + 3, 316 + wave, 0.51, 0, t)
       text(
         !ready()
           ? 'Connecting…'
           : requests
             ? 'No requests yet'
             : 'Play together',
-        860,
-        424,
+        mid,
+        434,
         38,
       )
       text(
@@ -501,28 +554,28 @@ export function createFriends({
           : requests
             ? 'New requests will appear here'
             : 'Enter a friend code below to get started',
-        860,
-        470,
-        22,
+        mid,
+        482,
+        24,
         cyan,
       )
     }
     visible.forEach((p, i) => {
-      const y = 272 + i * 109
+      const y = row(i)
       const tint =
         p.kind === 'friend'
           ? color[availability.indexOf(p.status)]
           : p.kind === 'received'
             ? pink
             : gold
-      box(521, y - 48, 676, 96, 26, '#2a2270', '#453f96', 2.5)
-      oval(577, y, 37, 37, '#0c133c', colors[p.alien], 3)
-      alien(p.alien, 577, y + 5, 0.46, 0, t, true)
+      box(left + 32, y - 49, wide - 64, 98, 26, '#2a2270', '#453f96', 2.5)
+      oval(left + 88, y, 37, 37, '#0c133c', colors[p.alien], 3)
+      alien(p.alien, left + 88, y + 5, 0.46, 0, t, true)
       text(
         p.name,
-        634,
-        y - 15,
-        fit(p.name, 29, 230),
+        left + 145,
+        y - 16,
+        fit(p.name, 31, wide - 509),
         '#fff',
         '#0b0930',
         5,
@@ -536,23 +589,23 @@ export function createFriends({
             : p.kind === 'received'
               ? 'Wants to be friends'
               : 'Request sent'
-      oval(641, y + 19, 6, 6, tint)
-      text(detail, 655, y + 20, 21, tint, null, 0, 'left')
+      oval(left + 152, y + 20, 6, 6, tint)
+      text(detail, left + 166, y + 21, 23, tint, null, 0, 'left')
     })
     // Open places keep a short list from looking unfinished.
     if (visible.length && !requests)
       for (let i = visible.length; i < 3; i++) {
-        const y = 272 + i * 109
+        const y = row(i)
         c.save()
         c.setLineDash([12, 10])
-        box(521, y - 48, 676, 96, 26, '#0c103659', '#453f96', 2.5)
+        box(left + 32, y - 49, wide - 64, 98, 26, '#0c103659', '#453f96', 2.5)
         c.restore()
         if (i === visible.length)
           text(
             'Add more friends with their code',
-            859,
+            mid,
             y + 1,
-            21,
+            23,
             '#a7a1e6',
             null,
           )

@@ -21,6 +21,7 @@ import {
   roundLimit,
   closeTime,
 } from './game.js'
+import { side } from './layout.js'
 const canvas = document.querySelector('#art')
 export let c = canvas.getContext('2d', { alpha: false })
 // Layout stays inside a 1280 × 720 safe area. On wider or taller screens the
@@ -48,6 +49,21 @@ function resizeCanvas() {
     canvas.width = w
     canvas.height = h
   }
+}
+// Tell whether the space beside the layout changed, so the screen can follow.
+export function measure() {
+  const stage = canvas.parentElement
+  const unit = stage.clientWidth / 1280,
+    style = getComputedStyle(stage)
+  const free = (name) => {
+    const notch = parseFloat(style.getPropertyValue(name)) || 0
+    return Math.round(clamp(bleed.x - notch / unit, 0, 240))
+  }
+  const left = free('--notch-left'),
+    right = free('--notch-right')
+  if (left === side.left && right === side.right) return false
+  Object.assign(side, { left, right })
+  return true
 }
 // A canvas that lost its pixels also forgets its scale, so set it every frame.
 export function beginFrame() {
@@ -89,6 +105,7 @@ export function shade(color) {
   c.fillRect(-bleed.x, -bleed.y, 1280 + bleed.x * 2, 720 + bleed.y * 2)
 }
 resizeCanvas()
+measure()
 window.addEventListener('resize', resizeCanvas)
 const tau = Math.PI * 2
 const ease = (k) => k * k * (3 - 2 * k)
@@ -293,9 +310,9 @@ export function padlock(x, y, s = 1) {
   })
 }
 // A small rounded tag. Returns its width so callers can place neighbours.
-export function tag(label, x, y, color, ink = navy, size = 17) {
+export function tag(label, x, y, color, ink = navy, size = 22) {
   const w = textWidth(label, size) + 22
-  box(x - w / 2, y - 14, w, 28, 14, color)
+  box(x - w / 2, y - 17, w, 34, 17, color)
   text(label, x, y + 1, size, ink, null)
   return w
 }
@@ -1448,9 +1465,11 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       if (i === focus) {
         const y = p.y - 136 + Math.sin(t * 5) * 3
         poly([p.x - 10, y, p.x + 10, y, p.x, y + 11], col, white, 2)
-        if (g.t < 1 && i === me) text('YOU', p.x, y - 16, 21, white)
+        if (g.t < 1 && i === me)
+          text('YOU', p.x, y - 4 - 11 / view.zoom, 22 / view.zoom, white)
       } else if (g.t < 1) {
-        text(p.name, p.x, p.y - 136, 21, col)
+        // Names stay readable while the camera shows the whole arena.
+        text(p.name, p.x, p.y - 136, 22 / view.zoom, col)
       }
     }
     g.ps.forEach((p, i) => {
@@ -1499,19 +1518,18 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     const px = (p.x - view.x) * view.zoom + view.sx,
       py = (p.y - view.y) * view.zoom * tilt + view.sy - 48
     // Arrows sit at the edge of the screen but keep clear of the HUD.
-    const x = clamp(px, 35 - bleed.x, 1245 + bleed.x)
-    const beside = x < 0 || x > 1280
+    const x = clamp(px, 35 - side.left, 1245 + side.right)
     const free = 29 - bleed.y
-    const top = beside
-      ? free
-      : x < 220
+    const top =
+      x < 220 - side.left
         ? 151
-        : x > 1140
+        : x > 1140 + side.right
           ? 231
           : x > 310 && x < 970
             ? 131
             : free
-    const bottom = !beside && (x < 235 || x > 935) ? 482 : 689 + bleed.y
+    const bottom =
+      x < 235 - side.left || x > 925 + side.right ? 482 : 689 + bleed.y
     const covered =
       (top !== free && py > -20 && py < top - 16) ||
       (bottom === 482 && py > 498 && py < 740)
@@ -1531,8 +1549,9 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
     alien(p.alien, x, y + 2, 0.164, 0, t, true)
   }
   // Fixed north-up radar. Pulsing white ring identifies the local player.
-  box(21, 18, 176, 109, 20, '#0b0d33e6', '#5d58c4', 3)
-  at(109, 72, 1, 0, () => {
+  const edge = 21 - side.left
+  box(edge, 14, 176, 109, 20, '#0b0d33e6', '#5d58c4', 3)
+  at(edge + 88, 68, 1, 0, () => {
     const sx = 74 / bounds.x,
       sy = 42 / bounds.y
     if (g.t > roundLimit(g.round) - closeTime) {
@@ -1573,23 +1592,24 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
   // Knockouts often happen off screen on the larger maps.
   view.feed = view.feed.filter((e) => t - e.birth < 4)
   view.feed.forEach((e, i) => {
-    const y = 152 + i * 42
+    const y = 152 + i * 48
     c.save()
     c.globalAlpha = Math.min(1, 4 - (t - e.birth))
-    box(21, y - 18, 134, 36, 16, '#081334df', '#ff5f8c', 2)
-    if (e.by >= 0) alien(g.ps[e.by].alien, 48, y + 2, 0.2, 0, t, true)
-    else text('ZONE', 50, y, 16, '#ff9db4')
-    text('KO', 89, y, 20, '#ffc864')
+    c.translate(edge, 0)
+    box(0, y - 21, 172, 42, 19, '#081334df', '#ff5f8c', 2)
+    if (e.by >= 0) alien(g.ps[e.by].alien, 35, y + 2, 0.24, 0, t, true)
+    else text('ZONE', 43, y, 22, '#ff9db4')
+    text('KO', 92, y, 23, '#ffc864')
     // A disc leaves the portrait in two halves as well.
     for (const d of e.by >= 0 ? [-1, 1] : [0]) {
       c.save()
       if (d) {
         c.translate(d * 2.5, d * 2)
         c.beginPath()
-        c.rect(128, y - 24, d * 30, 48)
+        c.rect(138, y - 28, d * 36, 56)
         c.clip()
       }
-      alien(g.ps[e.who].alien, 128, y + 2, 0.2, 0, t, true)
+      alien(g.ps[e.who].alien, 138, y + 2, 0.24, 0, t, true)
       c.restore()
     }
     c.restore()

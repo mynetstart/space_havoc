@@ -15,6 +15,17 @@ import { createTopUp } from './top-up.js'
 import { createFriends } from './social.js'
 import { sceneTime } from './slice.js'
 import { createNet, protocol } from './net.js'
+import { side, columns, stand, shelf } from './layout.js'
+import {
+  canFill,
+  fill,
+  leaveFill,
+  canInstall,
+  install,
+  watchInstall,
+  catchBack,
+  onBack,
+} from './phone.js'
 import {
   names,
   colors,
@@ -56,6 +67,7 @@ import {
   tag,
   textWidth,
   fit,
+  measure,
 } from './art.js'
 
 const ui = document.querySelector('#ui')
@@ -85,6 +97,7 @@ let user = {
   gems: 0,
   owned: ['a0', 'a1', 'a2', 'a3', 'd0', 'e0'],
   sound: true,
+  full: true,
   motion: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 }
 try {
@@ -130,6 +143,8 @@ const icons = {
   sound: '<path d="M3 9v6h4l6 5V4L7 9ZM17 8.5q3 3.5 0 7M20 5.5q5 6.5 0 13"/>',
   effects:
     '<path d="M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM19 15l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1Z"/>',
+  full: '<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-width="3"/>',
+  install: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16" stroke-width="3"/>',
   exit: '<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/>',
   emote0:
     '<path d="M12 21C1 13 2 4 8 4q3 0 4 3 1-3 4-3c6 0 7 9-4 17Z" fill="currentColor"/>',
@@ -289,10 +304,18 @@ function el(tag, label, x, y, w, h, cls = '', size = 30) {
   ui.append(b)
   return b
 }
+// The first tap fills the screen, and so does every match. Someone who leaves
+// full screen in between keeps the browser's bars until then.
+let filled = false
+function fillScreen() {
+  filled = true
+  if (user.full) fill()
+}
 function button(label, x, y, w, h, action, cls = '', size = 30) {
   const b = el('button', label, x, y, w, h, cls, size)
   b.onclick = () => {
     beep()
+    if (!filled) fillScreen()
     action()
   }
   return b
@@ -302,9 +325,10 @@ function iconButton(name, label, x, y, w, h, action, cls = '', size = 34) {
   b.setAttribute('aria-label', label)
   return b
 }
-const back = (fn) => iconButton('back', 'Back', 23, 21, 92, 73, fn, '', 38)
+const back = (fn) =>
+  iconButton('back', 'Back', 23 - side.left, 14, 98, 84, fn, '', 40)
 function toggle(name, label, x, y, w, on, change) {
-  const b = icon(button(label, x, y, w, 68, flip, 'switch', 27), name)
+  const b = icon(button(label, x, y, w, 84, flip, 'switch', 30), name)
   b.setAttribute('role', 'switch')
   b.setAttribute('aria-checked', on)
   function flip() {
@@ -333,26 +357,42 @@ function tile(label, x, y, w, h, active, fn) {
   return b
 }
 function field(value, placeholder, x, y, w, maxLength) {
-  const input = el('input', '', x, y, w, 73)
+  const input = el('input', '', x, y, w, 84)
   Object.assign(input, { value, placeholder, maxLength, autocomplete: 'off' })
   input.setAttribute('aria-label', placeholder)
   return input
 }
 function counters() {
-  for (const [x, n, cost] of [
-    [900, user.coins, 1],
-    [1088, user.gems, -1],
+  const extra = Math.min(34, side.right / 4)
+  for (const [x, w, n, cost] of [
+    [893 - extra * 2, 188, user.coins, 1],
+    [1092 - extra, 165, user.gems, -1],
   ]) {
     const total = Number(n).toLocaleString('en-US')
+    const short =
+      n < 1e5
+        ? total
+        : n < 1e6
+          ? Math.floor(n / 1e3) + 'K'
+          : Math.floor(n / 1e5) / 10 + 'M'
     const b = icon(
-      button('', x, 25, 169, 61, openTopUp, 'chip', fit(total, 28, 74)),
+      button(
+        '',
+        x + side.right,
+        14,
+        w + extra,
+        84,
+        openTopUp,
+        'chip',
+        fit(short, 31, w - 100 + extra),
+      ),
       'plus',
     )
     b.setAttribute(
       'aria-label',
       total + (cost < 0 ? ' diamonds' : ' coins') + ', get more',
     )
-    b.prepend(money(cost, 1), total)
+    b.prepend(money(cost, 1), short)
   }
 }
 // The model viewer is local to selection and never sends movement packets.
@@ -448,13 +488,9 @@ function shelves() {
   if (tab === 1) discShop.controls(item)
   else
     costs[tab].forEach((_, i) => {
-      const [x, y] = shelf(i)
       tile(
         (tab === 0 ? names : emoteNames)[i],
-        x,
-        y,
-        215,
-        205,
+        ...shelf(i, tab === 2 ? 224 : 126),
         i === item,
         () => {
           item = i
@@ -469,14 +505,15 @@ function shelves() {
   const owned = user.owned.includes(key),
     equipped = user[fieldName] === item
   const discs = tab === 1
+  const { left, width } = stand()
   if (discs && isLocked(user, item)) {
     const label = 'Get ' + discName(plasmaOf(item)) + ' first'
     button(
       label,
-      65,
-      580,
-      396,
-      81,
+      left,
+      578,
+      width,
+      86,
       () => {
         item = plasmaOf(item)
         show('shop')
@@ -498,10 +535,10 @@ function shelves() {
           : upgrade
             ? 'Upgrade'
             : 'Buy',
-    65,
-    580,
-    396,
-    81,
+    left,
+    578,
+    width,
+    86,
     () => {
       if (!equip(user, fieldName, key, item, cost)) {
         openTopUp()
@@ -525,10 +562,6 @@ function shelves() {
     buy.append(short > 0 ? amount(short) + ' more' : amount(cost))
   }
 }
-const shelf = (i) => [
-  537 + (i % 3) * 238,
-  (tab === 2 ? 224 : 126) + Math.floor(i / 3) * 216,
-]
 function home() {
   autoInvite = null
   const old = socket
@@ -557,6 +590,7 @@ function show(s) {
       )
   }
   page = s
+  if (s !== 'home') catchBack()
   document.body.dataset.page = s
   document.body.classList.toggle('reduced', !user.motion)
   ui.replaceChildren()
@@ -565,20 +599,20 @@ function show(s) {
     counters()
     const pilot = button(
       playerName(),
-      26,
-      24,
-      262,
-      62,
+      26 - side.left,
+      14,
+      294,
+      84,
       () => show('settings'),
       'profile',
-      fit(playerName(), 29, 146),
+      fit(playerName(), 32, 150),
     )
     pilot.style.setProperty('--pilot', colors[user.alien])
     pilot.setAttribute('aria-label', playerName() + ', edit profile')
     icon(pilot, 'edit')
     pilot.append(pilot.firstChild)
     icon(
-      button('QUICK PLAY', 420, 478, 440, 104, quickPlay, 'lime quick', 58),
+      button('QUICK PLAY', 420, 476, 440, 108, quickPlay, 'lime quick', 58),
       'play',
     )
     ;[
@@ -595,24 +629,37 @@ function show(s) {
       ['Shop', '#ffd66a', () => show('shop')],
       ['Settings', '#d3b8ff', () => show('settings')],
     ].forEach(([label, tint, action], i) => {
-      const b = button(label, 150 + i * 248, 607, 236, 80, action, 'nav', 32)
+      const b = button(label, 150 + i * 248, 602, 236, 90, action, 'nav', 33)
       b.style.setProperty('--tint', tint)
       icon(b, label.toLowerCase())
     })
   } else if (s === 'settings') {
     back(home)
-    const input = field(user.name, 'Player name', 440, 252, 400, 12)
-    soundToggle(316, 362, 316)
-    toggle('effects', 'Effects', 648, 362, 316, user.motion, (on) => {
+    const { extras, top } = settings()
+    const input = field(user.name, 'Player name', 440, top + 66, 400, 12)
+    soundToggle(316, top + 172, 316)
+    toggle('effects', 'Effects', 648, top + 172, 316, user.motion, (on) => {
       user.motion = on
       document.body.classList.toggle('reduced', !on)
     })
+    extras.forEach((add, i) =>
+      add(316 + i * 332, top + 272, extras.length > 1 ? 316 : 648),
+    )
     const submit = () => {
       user.name = input.value.replace(/[^A-Za-z0-9 _-]/g, '').trim()
       save()
       home()
     }
-    button('Save', 490, 474, 300, 82, submit, 'lime', 38)
+    button(
+      'Save',
+      490,
+      top + (extras.length ? 382 : 282),
+      300,
+      90,
+      submit,
+      'lime',
+      40,
+    )
     input.onkeydown = (e) => {
       if (e.key === 'Enter') submit()
     }
@@ -623,30 +670,22 @@ function show(s) {
     turntable()
     for (let i = 0; i < 6; i++) {
       const owned = user.owned.includes('a' + i)
-      tile(
-        names[i],
-        39 + (i % 2) * 180,
-        135 + Math.floor(i / 2) * 178,
-        163,
-        159,
-        i === pick,
-        () => {
-          if (owned) {
-            pick = i
-            show('aliens')
-          } else {
-            tab = 0
-            item = i
-            show('shop')
-          }
-        },
-      )
+      tile(names[i], ...cell(i), i === pick, () => {
+        if (owned) {
+          pick = i
+          show('aliens')
+        } else {
+          tab = 0
+          item = i
+          show('shop')
+        }
+      })
     }
     button(
       prev === 'home' ? 'Select' : 'Ready',
-      889,
+      about().x + 24,
       434,
-      328,
+      about().w - 48,
       92,
       () => {
         user.alien = pick
@@ -659,8 +698,8 @@ function show(s) {
     )
   } else if (s === 'arena') {
     back(() => show('aliens'))
-    arenas.forEach((a, i) =>
-      tile(a, 60 + i * 295, 145, 276, 355, arena === i, () => {
+    columns(4, 60, 1221, 19).forEach(({ x, w }, i) =>
+      tile(arenas[i], x, 145, w, 355, arena === i, () => {
         arena = i
         show('arena')
       }),
@@ -696,7 +735,7 @@ function show(s) {
     )
   } else if (s === 'join') {
     back(() => show('aliens'))
-    const input = field(code, 'Room code', 442, 283, 396, 6)
+    const input = field(code, 'Room code', 442, 272, 396, 6)
     input.classList.add('code-input')
     input.style.fontSize = '3.4cqw'
     const submit = () => {
@@ -715,9 +754,9 @@ function show(s) {
         button(
           'Copy link',
           862,
-          40,
-          196,
-          64,
+          31,
+          206,
+          84,
           async () => {
             try {
               await navigator.clipboard.writeText(
@@ -729,21 +768,22 @@ function show(s) {
             }
           },
           '',
-          27,
+          29,
         ),
         'copy',
       )
+      const seats = columns(4, 108, 1172, 24)
       room.players.forEach((p, i) => {
         if (p) return
         const b = button(
           'Invite friend',
-          108 + i * 272,
+          seats[i].x,
           200,
-          248,
+          seats[i].w,
           305,
           () => show('invite'),
           'slot',
-          26,
+          28,
         )
         icon(b, 'plus')
       })
@@ -751,24 +791,25 @@ function show(s) {
         icon(button('Start', 460, 546, 360, 96, startRoom, 'lime', 50), 'play')
     }
   } else if (s === 'search') {
-    button('Cancel', 510, 606, 260, 74, home, '', 32)
+    button('Cancel', 510, 602, 260, 86, home, '', 34)
   } else if (s === 'shop') {
     back(home)
     counters()
+    const tabs = columns(4, 133, 883 - Math.min(68, side.right / 2), 8)
     ;['Aliens', 'Disc Skins', 'Emotes', 'Top Up'].forEach((label, i) => {
       button(
         label,
-        128 + i * 189,
-        22,
-        181,
-        70,
+        tabs[i].x,
+        14,
+        tabs[i].w,
+        84,
         () => {
           tab = i
           item = i === 1 ? user.skin || 1 : 0
           show('shop')
         },
         tab === i ? 'aqua' : '',
-        28,
+        tabs[i].w > 200 ? 32 : 29,
       )
     })
     if (tab === topUpTab) topUp.controls()
@@ -777,15 +818,15 @@ function show(s) {
     social.screen(s)
     if (paused) {
       icon(button('Resume', 460, 284, 360, 88, pause, 'lime', 40), 'play')
-      soundToggle(460, 388, 360)
-      icon(button('Leave match', 460, 472, 360, 76, home, '', 30), 'exit')
+      soundToggle(460, 386, 360)
+      icon(button('Leave match', 460, 484, 360, 84, home, '', 32), 'exit')
       return
     }
     if (g.breakTime) return
     if (!g.ps[me].alive) {
       pauseButton()
       if (g.ps.filter((p) => p.alive).length > 1) {
-        const b = button('Next', 818, 604, 172, 76, spectateNext, 'aqua', 32)
+        const b = button('Next', 818, 600, 180, 86, spectateNext, 'aqua', 34)
         b.id = 'watch'
         icon(b, 'next')
         b.append(b.firstChild)
@@ -794,15 +835,49 @@ function show(s) {
     }
     controls()
   } else if (s === 'results') {
-    const again = [598, 598, 330, 86]
+    const { x, w } = standings()
+    const again = [x, 594, w * 0.53, 92]
     if (mode === 'quick')
       icon(button('Play Again', ...again, quickPlay, 'lime', 38), 'play')
     else if (me === room.host)
       icon(button('Rematch', ...again, startRoom, 'lime', 38), 'again')
     else el('div', 'Waiting for host', ...again, 'chip', 26)
-    button('Main Menu', 946, 598, 284, 86, home, '', 34)
+    button('Main Menu', x + w * 0.55, 594, w * 0.45, 92, home, '', 36)
   }
   if (s !== 'battle') social.screen(s)
+}
+// Places that the buttons above and the art below share.
+function cell(i) {
+  const w = 163 + side.left * 0.25
+  return [
+    39 - side.left + (i % 2) * (w + 17),
+    135 + Math.floor(i / 2) * 178,
+    w,
+    159,
+  ]
+}
+const about = () => ({ x: 865 + side.right * 0.6, w: 376 + side.right * 0.4 })
+const standings = () => ({
+  x: 598 - side.left * 0.3,
+  w: 632 + side.left * 0.3 + side.right,
+})
+function settings() {
+  const extras = []
+  if (canFill)
+    extras.push((x, y, w) =>
+      toggle('full', 'Full screen', x, y, w, user.full, (on) => {
+        user.full = on
+        on ? fill() : leaveFill()
+      }),
+    )
+  if (canInstall())
+    extras.push((x, y, w) =>
+      icon(
+        button('Install app', x, y, w, 84, () => install(toast), '', 30),
+        'install',
+      ),
+    )
+  return { extras, top: extras.length ? 134 : 180 }
 }
 function quickPlay() {
   mode = 'quick'
@@ -812,6 +887,7 @@ function quickPlay() {
   connect(false)
 }
 function connect(create) {
+  fillScreen()
   show('connecting')
   const params = new URLSearchParams({
     name: user.name,
@@ -937,13 +1013,15 @@ function finish() {
 }
 
 const pauseButton = () =>
-  iconButton('pause', 'Menu', 1167, 20, 88, 70, pause, '', 34)
+  iconButton('pause', 'Menu', 1165 + side.right, 14, 92, 84, pause, '', 38)
 function controls() {
   pauseButton()
   if (touch) joystick()
   const fire = button(
     'Throw',
-    ...(touch ? [1081, 519, 176, 176] : [1112, 542, 138, 138]),
+    ...(touch
+      ? [1081 + side.right * 0.92, 519, 176, 176]
+      : [1112 + side.right * 0.92, 542, 138, 138]),
     () => {},
     'aqua round',
     touch ? 36 : 28,
@@ -958,7 +1036,9 @@ function controls() {
   fire.onlostpointercapture = () => (touchFire = false)
   const dash = button(
     'Dash',
-    ...(touch ? [940, 565, 119, 119] : [996, 574, 100, 100]),
+    ...(touch
+      ? [935 + side.right * 0.92, 565, 124, 124]
+      : [996 + side.right * 0.92, 574, 100, 100]),
     () => {
       move.dash = true
     },
@@ -970,10 +1050,10 @@ function controls() {
   iconButton(
     'emote' + user.emoji,
     'Emote',
-    1171,
-    106,
-    80,
-    80,
+    1169 + side.right,
+    108,
+    84,
+    84,
     () => {
       move.emote = true
     },
@@ -982,7 +1062,8 @@ function controls() {
   )
 }
 function joystick() {
-  const stick = el('div', '', 25, 506, 186, 186)
+  // A little inside the edge, where phones look for their back gesture.
+  const stick = el('div', '', 25 - side.left * 0.88, 500, 194, 194)
   stick.id = 'stick'
   stick.innerHTML = '<span></span>'
   function steer(e) {
@@ -1127,8 +1208,8 @@ function hud({ label, roundColor, secs, closing, alive, t }) {
   at(640, 47, hurry, 0, () =>
     text(secs, 0, 0, 52, closing ? '#ffb765' : '#fff'),
   )
-  text(label, 502, 101, 19, roundColor, null, 0, 'left')
-  text(alive + ' left', 778, 101, 19, lime, null, 0, 'right')
+  text(label, 502, 100, 22, roundColor, null, 0, 'left')
+  text(alive + ' left', 778, 100, 22, lime, null, 0, 'right')
 }
 function renderBattle(t, elapsed) {
   const live = socket && net
@@ -1246,12 +1327,12 @@ function renderBattle(t, elapsed) {
       text(warn, 640, 151, 26, danger ? '#fff' : '#ffdf79')
     }
     if (!meAlive && g.ps[focus].alive) {
-      box(280, 604, 514, 76, 29, '#090e32ef', colors[g.ps[focus].alien], 3)
+      box(280, 600, 514, 82, 29, '#090e32ef', colors[g.ps[focus].alien], 3)
       text(
         extra ? 'Tiebreak  •  Spectating' : 'Knocked out  •  Spectating',
         537,
-        624,
-        20,
+        623,
+        23,
         cyan,
       )
       text(g.ps[focus].name, 537, 657, 30)
@@ -1259,7 +1340,7 @@ function renderBattle(t, elapsed) {
   }
   if (paused) {
     shade('#04062bc9')
-    box(416, 138, 448, 442, 40, '#17124af5', '#5d58c4', 3)
+    box(416, 138, 448, 460, 40, '#17124af5', '#5d58c4', 3)
     text('MENU', 640, 196, 50)
     text('The match keeps going', 640, 246, 22, cyan, null)
   } else if (meAlive && !g.breakTime) {
@@ -1318,36 +1399,37 @@ function draw(time) {
   }
   if (page === 'home') {
     hangar(t, user.alien, user.skin, user.motion)
-    oval(57, 55, 30, 30, '#1e1d4f', colors[user.alien], 3)
-    alien(user.alien, 57, 59, 0.31, 0, t, true)
+    const x = 68 - side.left
+    oval(x, 56, 40, 40, '#1e1d4f', colors[user.alien], 3)
+    alien(user.alien, x, 61, 0.41, 0, t, true)
   } else if (page === 'settings') {
     title('SETTINGS')
-    card(270, 165, 740, 430, '#937eff')
-    text('Player name', 640, 220, 26, cyan)
+    const { extras, top } = settings()
+    card(270, top - 20, 740, extras.length ? 526 : 426, '#937eff')
+    text('Player name', 640, top + 30, 28, cyan)
   } else if (page === 'mode' || page === 'invite') {
     social.draw(t, wave, code)
   } else if (page === 'aliens') {
     title('CHOOSE YOUR ALIEN')
     names.forEach((n, i) => {
-      const x = 39 + (i % 2) * 180,
-        y = 135 + Math.floor(i / 2) * 178,
+      const [x, y, w, h] = cell(i),
+        mid = x + w / 2,
         cost = costs[0][i]
       const owned = user.owned.includes('a' + i)
-      card(x, y, 163, 159, colors[i], pick === i)
+      card(x, y, w, h, colors[i], pick === i)
       c.save()
       c.globalAlpha = owned ? 1 : 0.45
-      alien(i, x + 82, y + 74, i === pick ? 0.8 : 0.74, 0, t, true)
+      alien(i, mid, y + 72, i === pick ? 0.8 : 0.74, 0, t, true)
       c.restore()
-      if (owned) text(n, x + 82, y + 134, 24, pick === i ? lime : '#fff')
+      if (owned) text(n, mid, y + 134, 26, pick === i ? lime : '#fff')
       else {
         const label = amount(cost),
-          half = (textWidth(label, 22) + 28) / 2
-        box(x + 82 - half - 14, y + 117, half * 2 + 28, 33, 16, navyColor)
-        ;(cost < 0 ? gem : coin)(x + 82 - half + 11, y + 134)
-        text(label, x + 96, y + 135, 22, cost < 0 ? cyan : gold, null)
+          half = (textWidth(label, 23) + 30) / 2
+        box(mid - half - 14, y + 115, half * 2 + 28, 36, 18, navyColor)
+        ;(cost < 0 ? gem : coin)(mid - half + 11, y + 133)
+        text(label, mid + 14, y + 134, 23, cost < 0 ? cyan : gold, null)
       }
-      if (user.alien === i && pick !== i)
-        tag('IN USE', x + 122, y + 6, cyan, navyColor, 15)
+      if (user.alien === i && pick !== i) tag('IN USE', x + w - 42, y + 5, cyan)
     })
     podium(632, 523, 0.53)
     if (dragId === null && time > returnAfter) {
@@ -1355,21 +1437,23 @@ function draw(time) {
       turn += (idle - turn) * Math.min(1, elapsed * 5)
     }
     const yaw = turn
-    text('Drag to turn', 632, 632, 21, '#c9d6ff')
+    text('Drag to turn', 632, 632, 23, '#c9d6ff')
     for (const d of [-1, 1]) {
       c.beginPath()
-      c.moveTo(632 + d * 78, 625)
-      c.lineTo(632 + d * 85, 632)
-      c.lineTo(632 + d * 78, 639)
+      c.moveTo(632 + d * 84, 625)
+      c.lineTo(632 + d * 91, 632)
+      c.lineTo(632 + d * 84, 639)
       c.lineWidth = 3
       c.strokeStyle = '#c9d6ff'
       c.stroke()
     }
     alien(pick, 632, 358 + wave, 1.57, 0.32, t, false, { yaw, cast: 0.4 })
     disc(768 + yaw * 25, 397 + wave, 0.76, user.skin, t)
-    card(865, 162, 376, 387, colors[pick])
-    text(pick + 1 + ' of 6', 1053, 204, 20, '#b8b2f5', null)
-    text(names[pick].toUpperCase(), 1053, 272, 78, colors[pick], navyColor, 12)
+    const { x: from, w: wide } = about(),
+      mid = from + wide / 2
+    card(from, 162, wide, 387, colors[pick])
+    text(pick + 1 + ' of 6', mid, 202, 23, '#b8b2f5', null)
+    text(names[pick].toUpperCase(), mid, 270, 78, colors[pick], navyColor, 12)
     text(
       [
         'Catch me if you can!',
@@ -1379,36 +1463,34 @@ function draw(time) {
         'Hear me roar!',
         'Moonshot!',
       ][pick],
-      1053,
-      343,
-      27,
+      mid,
+      342,
+      29,
     )
-    text('Every alien plays the same', 1053, 391, 20, '#b8b2f5', null)
+    text('Every alien plays the same', mid, 391, 23, '#b8b2f5', null)
   } else if (page === 'arena') {
     title('PICK THE FIRST ARENA')
-    text('Every round moves to another arena', 640, 529, 22, '#d6d2ff')
-    arenas.forEach((a, i) => {
-      const x = 60 + i * 295
+    text('Every round moves to another arena', 640, 529, 23, '#d6d2ff')
+    columns(4, 60, 1221, 19).forEach(({ x, w }, i) => {
+      const mid = x + w / 2
       const accent = ['#22e4ff', '#ffb020', '#e48aff', '#55ffab'][i]
-      card(x, 145, 276, 355, accent, arena === i)
+      card(x, 145, w, 355, accent, arena === i)
       at(
-        x + 138,
-        284 + (i === arena ? wave * 0.6 : 0),
-        0.203 / arenaScale,
+        mid,
+        278 + (i === arena ? wave * 0.6 : 0),
+        (0.203 / arenaScale) * Math.min(1.16, w / 276),
         -0.08,
         () => {
           c.scale(1, 0.995)
           floor(i, 3.55 + Math.sin(t) * 0.24)
         },
       )
-      text(a, x + 138, 418, 31)
+      text(arenas[i], mid, 414, 32)
       tag(
         ['Laser sweep', 'Meteor strikes', 'Gravity well', 'Tractor beam'][i],
-        x + 138,
-        460,
+        mid,
+        459,
         accent,
-        navyColor,
-        19,
       )
     })
   } else if (page === 'join') {
@@ -1432,13 +1514,15 @@ function draw(time) {
     box(400, 104, 480, 54, 27, '#0b0d33e6', '#5d58c4', 3)
     text(arenas[room.arena], 424, 132, 28, cyan, navyColor, 5, 'left')
     text(count + ' of 4 players', 856, 132, 24, '#fff', null, 0, 'right')
+    const seats = columns(4, 106, 1174, 36)
     room.players.forEach((p, i) => {
-      const x = 226 + i * 276,
+      const seat = seats[i],
+        x = seat.x + seat.w / 2,
         col = p ? colors[p.alien] : '#8976ec'
       box(
-        x - 120,
+        seat.x,
         187,
-        240,
+        seat.w,
         248,
         29,
         p ? '#241b6be6' : '#0c1036b8',
@@ -1463,7 +1547,7 @@ function draw(time) {
         }
         c.globalAlpha = 1
         text('?', x, 293, 54, '#caaaff')
-        text('Searching', x, 403, 22, '#b8b2f5', null)
+        text('Searching', x, 403, 23, '#b8b2f5', null)
       }
     })
     text(
@@ -1475,7 +1559,7 @@ function draw(time) {
       36,
       gold,
     )
-    text('Bots fill any empty spots', 640, 528, 21, '#d6d2ff')
+    text('Bots fill any empty spots', 640, 528, 23, '#d6d2ff')
     box(340, 556, 600, 24, 12, '#0a0c30', '#5d58c4', 3)
     box(345, 561, Math.max(14, 590 * (1 - left / queueDuration)), 14, 7, lime)
   } else if (page === 'lobby') {
@@ -1486,13 +1570,15 @@ function draw(time) {
       text(letter, 400 + i * 80, 75, 46, lime, null)
     })
     text(arenas[arena], 640, 158, 34)
+    const seats = columns(4, 108, 1172, 24)
     room.players.forEach((p, i) => {
       if (!p) return
-      const x = 232 + i * 272
+      const seat = seats[i],
+        x = seat.x + seat.w / 2
       box(
-        x - 124,
+        seat.x,
         200,
-        248,
+        seat.w,
         305,
         30,
         '#241b6be6',
@@ -1505,15 +1591,15 @@ function draw(time) {
       const roles = []
       if (i === me) roles.push(['You', lime])
       if (i === room.host) roles.push(['Host', gold])
-      const shift = (roles.length - 1) * 32
+      const shift = (roles.length - 1) * 38
       roles.forEach(([label, color], n) =>
-        tag(label, x - shift + n * 66, 475, color, navyColor, 18),
+        tag(label, x - shift + n * 76, 476, color),
       )
     })
     if (me !== room.host)
       text('Waiting for the host to start', 640, 590, 32, cyan)
     else if (!room.players.every(Boolean))
-      text('Bots fill any empty spots', 640, 672, 21, '#d6d2ff')
+      text('Bots fill any empty spots', 640, 672, 23, '#d6d2ff')
   } else if (page === 'shop' && tab === topUpTab) {
     topUp.draw(t)
   } else if (page === 'shop' && tab === 1) {
@@ -1521,11 +1607,12 @@ function draw(time) {
   } else if (page === 'shop') {
     const label = (tab === 0 ? names : emoteNames)[item]
     const tints = tab === 0 ? colors : [pink, gold, cyan]
-    podium(263, 478, 0.495, tints[item])
-    if (tab === 0) alien(item, 263, 350 + wave, 1.16, 0.3, t)
+    const { x: middle } = stand()
+    podium(middle, 478, 0.495, tints[item])
+    if (tab === 0) alien(item, middle, 350 + wave, 1.16, 0.3, t)
     else {
-      alien(user.alien, 230, 372 + wave, 0.98, 0.6, t)
-      at(372, 236, 1, 0.05 * Math.sin(t * 3), () => {
+      alien(user.alien, middle - 33, 372 + wave, 0.98, 0.6, t)
+      at(middle + 109, 236, 1, 0.05 * Math.sin(t * 3), () => {
         for (const [color, line] of [
           ['#fff', navyColor],
           ['#fff', null],
@@ -1548,13 +1635,11 @@ function draw(time) {
         emote(item, 0, 0, 1.25)
       })
     }
-    shopTitle(label, 263, 135, 40, tints[item], '#3a1c86')
+    shopTitle(label, middle, 135, 40, tints[item], '#3a1c86')
     costs[tab].forEach((cost, i) => {
-      const [x, y] = shelf(i)
       shopCard(
         {
-          x,
-          y,
+          place: shelf(i, tab === 2 ? 224 : 126),
           name: (tab === 0 ? names : emoteNames)[i],
           tone: tints[i],
           edge: '#ffffff',
@@ -1570,7 +1655,10 @@ function draw(time) {
         { time: t, seed: i },
       )
     })
-    if (tab === 2) text('Show it off during a match', 883, 478, 23, '#d6d2ff')
+    if (tab === 2) {
+      const [x, , w] = shelf(1)
+      text('Show it off during a match', x + w / 2, 478, 25, '#d6d2ff')
+    }
   } else if (page === 'battle') {
     renderBattle(t, elapsed)
   } else if (page === 'results') {
@@ -1591,14 +1679,17 @@ function draw(time) {
       12,
     )
     const top = ranking[0]
-    podium(318, 520, 0.6, gold)
-    alien(top.alien, 318, 372 + wave, 1.3, 1, t)
-    tag('CHAMPION', 318, 176, gold, navyColor, 21)
-    text(top.name, 318, 626, fit(top.name, 44, 420), colors[top.alien])
-    card(598, 118, 632, 454, gold)
-    text('Player', 746, 156, 20, '#b8b2f5', null, 0, 'left')
-    text('KOs', 1050, 156, 20, '#b8b2f5', null)
-    text('Wins', 1150, 156, 20, '#b8b2f5', null)
+    const { x: from, w: wide } = standings(),
+      end = from + wide,
+      left = 318 - side.left * 0.6
+    podium(left, 520, 0.6, gold)
+    alien(top.alien, left, 372 + wave, 1.3, 1, t)
+    tag('CHAMPION', left, 174, gold, navyColor, 24)
+    text(top.name, left, 626, fit(top.name, 44, 420), colors[top.alien])
+    card(from, 114, wide, 458, gold)
+    text('Player', from + 148, 152, 23, '#b8b2f5', null, 0, 'left')
+    text('KOs', end - 180, 152, 23, '#b8b2f5', null)
+    text('Wins', end - 80, 152, 23, '#b8b2f5', null)
     ranking.forEach((p, i) => {
       const slide = user.motion
         ? 1 - Math.min(1, Math.max(0, (t - entered - i * 0.065) * 4))
@@ -1609,9 +1700,9 @@ function draw(time) {
       c.translate(280 * slide * slide, 0)
       c.globalAlpha = 1 - slide
       box(
-        618,
+        from + 20,
         y - 34,
-        592,
+        wide - 40,
         68,
         22,
         i ? '#0d0f3a' : '#8a4a0b',
@@ -1622,31 +1713,62 @@ function draw(time) {
         i && p.score === ranking[i - 1].score
           ? ranking.findIndex((q) => q.score === p.score) + 1
           : i + 1
-      text(place, 643, y + 1, 32, i ? '#b8b2f5' : gold)
-      alien(p.alien, 700, y + 5, 0.4, 0, t, true)
-      const size = fit(p.name, 28, mine ? 206 : 264)
-      text(p.name, 746, y + 1, size, '#fff', navyColor, 5, 'left')
-      if (mine)
-        tag('You', 746 + textWidth(p.name, size) + 34, y, lime, navyColor, 17)
-      text(p.kos, 1050, y + 1, 28, '#ffc864')
-      text(p.score, 1150, y + 1, 36)
+      text(place, from + 45, y + 1, 32, i ? '#b8b2f5' : gold)
+      alien(p.alien, from + 102, y + 5, 0.4, 0, t, true)
+      const size = fit(p.name, 30, wide - (mine ? 434 : 368))
+      text(p.name, from + 148, y + 1, size, '#fff', navyColor, 5, 'left')
+      if (mine) tag('You', from + 148 + textWidth(p.name, size) + 42, y, lime)
+      text(p.kos, end - 180, y + 1, 30, '#ffc864')
+      text(p.score, end - 80, y + 1, 36)
       c.restore()
     })
     const earned = '+' + reward
-    const wide = textWidth('Coins earned', 24) + textWidth(earned, 34) + 52
-    text('Coins earned', 914 - wide / 2, 531, 24, '#fff', null, 0, 'left')
-    coin(914 + wide / 2 - textWidth(earned, 34) - 24, 531, 1.35)
-    text(earned, 914 + wide / 2, 532, 34, gold, navyColor, 5, 'right')
+    const line = textWidth('Coins earned', 26) + textWidth(earned, 36) + 52,
+      mid = from + wide / 2
+    text('Coins earned', mid - line / 2, 531, 26, '#fff', null, 0, 'left')
+    coin(mid + line / 2 - textWidth(earned, 36) - 24, 531, 1.4)
+    text(earned, mid + line / 2, 532, 36, gold, navyColor, 5, 'right')
   }
 }
 const navyColor = '#0a1136'
+// Follow the screen when a phone turns or fills it. Typing is not interrupted:
+// a keyboard may change the size as well.
+function relayout() {
+  if (document.activeElement?.tagName === 'INPUT') {
+    document.activeElement.addEventListener(
+      'blur',
+      () => setTimeout(relayout, 400),
+      { once: true },
+    )
+    return
+  }
+  if (!measure()) return
+  const typed = ui.querySelector('input')?.value
+  show(page)
+  if (typed) ui.querySelector('input').value = typed
+}
+window.addEventListener('resize', relayout)
+window.addEventListener('orientationchange', relayout)
+watchInstall(() => page === 'settings' && show(page))
+onBack(() => {
+  if (page === 'home') return
+  if (page === 'battle' && !paused) pause()
+  else (ui.querySelector('[aria-label=Back]') || { click: home }).click()
+})
+// A long press must not open a menu over the controls.
+document.querySelector('#stage').addEventListener('contextmenu', (e) => {
+  if (e.target.tagName !== 'INPUT') e.preventDefault()
+})
+const sideways = document.querySelector('#turn')
+sideways.onclick = fill
+if (canFill) sideways.firstElementChild.textContent = 'Tap to play sideways'
 const invite = new URLSearchParams(location.search).get('room')
 if (invite && /^[A-Z0-9]{6}$/.test(invite)) {
   code = invite
   mode = 'join'
   prev = 'mode'
-  show('aliens')
   history.replaceState({}, '', '/')
+  show('aliens')
 } else home()
 social.start()
 // Labels are sized to fit, so measure them again once the font is here.
