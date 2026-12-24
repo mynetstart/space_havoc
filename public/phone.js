@@ -7,6 +7,8 @@ const phone = window.matchMedia('(pointer: coarse)').matches
 // Only iPhones and iPads know this property. They have no install prompt.
 const apple = 'standalone' in navigator
 
+// iPhones do not offer vibration to web pages, so they show no switch for it.
+export const canBuzz = phone && typeof navigator.vibrate === 'function'
 export const canFill = phone && !installed && !!root.requestFullscreen
 export async function fill() {
   if (!canFill) return

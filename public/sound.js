@@ -1,3 +1,5 @@
+import { clips, file } from './clips.js'
+
 // Plays the effects and the music. Browsers allow sound only after a tap or a
 // key, so everything here also works while there is no audio yet.
 const volume = { effects: 0.85, music: 0.5 }
@@ -7,8 +9,10 @@ const hurry = 2 ** (1 / 12)
 export function createSound(user) {
   const buffers = {},
     asked = new Set(),
-    lastPlayed = {}
-  let ctx, effects, music, dip, worker
+    lastPlayed = {},
+    lastTake = {}
+  let ctx, effects, music, dip, worker, recordings
+  let delay = 0
   let song = null, // The music that belongs to the current screen
     playing = null, // and what is heard now.
     calm = 1,
@@ -28,29 +32,38 @@ export function createSound(user) {
     buffers[name] = buffer
     if (song?.parts.includes(name)) perform()
   }
-  // Old browsers have no module workers. They get the effects without music.
-  async function manage() {
-    worker = { postMessage() {} }
-    const { effect, effectNames, effectRate } = await import('./effects.js')
-    for (const name of effectNames) {
-      await new Promise((done) => setTimeout(done, 30))
-      store({ name, channels: effect(name), rate: effectRate })
+  // All effects are in one file of recordings. See tools/sounds.py.
+  async function record() {
+    try {
+      const data = await (await fetch(file)).arrayBuffer()
+      // Decoding needs no tap, unlike playing.
+      const all = await new OfflineAudioContext(1, 1, 32000).decodeAudioData(
+        data,
+      )
+      // Decoders add a little silence. The click at the start shows how much.
+      const begin = all.getChannelData(0).subarray(0, 8000)
+      delay = begin.findIndex((v) => Math.abs(v) > 0.3) / all.sampleRate
+      recordings = all
+    } catch {
+      asked.delete('effects')
     }
   }
   function need(...names) {
     for (const name of names) {
       if (asked.has(name)) continue
       asked.add(name)
-      if (!worker) {
-        try {
+      if (name === 'effects') {
+        record()
+        continue
+      }
+      // Browsers without module workers play the effects without music.
+      try {
+        if (!worker) {
           worker = new Worker('/sound-worker.js', { type: 'module' })
           worker.onmessage = (e) => store(e.data)
-          worker.onerror = manage
-        } catch {
-          manage()
         }
-      }
-      worker.postMessage(name)
+        worker.postMessage(name)
+      } catch {}
     }
   }
   function prepare() {
@@ -99,17 +112,28 @@ export function createSound(user) {
   const awake = () =>
     ctx && (ctx.state === 'running' || performance.now() - touched < 400)
 
+  // Nobody throws the same way twice. Take another recording every time, a
+  // little faster or slower, and louder or softer.
+  function pick(name) {
+    const count = clips[name].length
+    let take = Math.floor(Math.random() * count)
+    if (take === lastTake[name]) take = (take + 1) % count
+    lastTake[name] = take
+    return clips[name][take]
+  }
   function play(name, { gain = 1, pan = 0, rate = 1, wait = 0 } = {}) {
-    if (!user.sound || !awake() || !buffers[name] || gain < 0.02) return
+    if (!user.sound || !awake() || gain < 0.02) return
+    // A download that failed gets another chance.
+    if (!recordings) return need('effects')
     const at = ctx.currentTime + wait
     if (Math.abs(at - (lastPlayed[name] ?? -1)) < 0.035) return
     lastPlayed[name] = at
     const source = ctx.createBufferSource(),
-      level = ctx.createGain()
-    source.buffer = buffers[name]
-    // Tiny differences keep a repeated sound from becoming tiring.
-    source.playbackRate.value = rate * (0.97 + Math.random() * 0.06)
-    level.gain.value = gain
+      level = ctx.createGain(),
+      [start, length] = pick(name)
+    source.buffer = recordings
+    source.playbackRate.value = rate * (0.96 + Math.random() * 0.08)
+    level.gain.value = gain * (0.86 + Math.random() * 0.14)
     source.connect(level)
     if (pan && ctx.createStereoPanner) {
       const side = ctx.createStereoPanner()
@@ -117,7 +141,7 @@ export function createSound(user) {
       level.connect(side)
       side.connect(effects)
     } else level.connect(effects)
-    source.start(at)
+    source.start(at, start + delay, length)
   }
 
   const place = (p, at) => p.from + (at - p.at) * p.rate

@@ -1,0 +1,72 @@
+Sound effects
+=============
+
+The sound effects are cut from sounds that their makers gave to the public
+domain under CC0 1.0. Credit is not required. Thank you all the same.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Kenney (https://kenney.nl): Casino Audio, Impact Sounds, Music Jingles, RPG Audio, Sci-Fi Sounds, UI Audio
+
+Through the game C-Dogs SDL (https://cxong.github.io/cdogs-sdl/), which keeps
+the source and licence of each file:
+
+- Adam_N
+  https://freesound.org/people/Adam_N/sounds/166129/
+  chars/alert/man/1
+- Ali_6868
+  https://freesound.org/people/Ali_6868/packs/21608/
+  footsteps/gravel/0, footsteps/gravel/1, footsteps/gravel/2, footsteps/gravel/3, footsteps/gravel/4, footsteps/gravel/5, footsteps/gravel/6, footsteps/gravel/7
+- Archeos
+  https://freesound.org/people/Archeos/sounds/261419/
+  chars/die/woman/4
+- Brandon Morris
+  https://opengameart.org/content/small-pest-aliencreature
+  chars/alert/alien/0, chars/alert/alien/1, chars/die/alien/0, chars/die/alien/1
+- JohnsonBrandEditing
+  https://freesound.org/people/JohnsonBrandEditing/sounds/173944/
+  chars/die/man/3, chars/die/man/4, chars/die/man/5, chars/die/man/6, chars/die/man/7
+- ReadeOnly
+  https://freesound.org/people/ReadeOnly/sounds/186951/
+  explosion/0, explosion/3, explosion/5
+- artisticdude
+  https://opengameart.org/content/zombies-sound-pack
+  chars/alert/zombie/0, chars/alert/zombie/1, chars/alert/zombie/3, chars/die/zombie/0, chars/die/zombie/3, chars/die/zombie/4
+- borq1
+  https://freesound.org/people/borq1/sounds/475965/
+  knuckles
+- davdud101
+  https://freesound.org/people/davdud101/sounds/150505/
+  chars/alert/man/0
+- davidou
+  https://freesound.org/people/davidou/sounds/88495/
+  gas_leak
+- jburunet
+  https://freesound.org/people/jburunet/sounds/460922/
+  chars/alert/woman/0
+- lmbubec, MrPokephile
+  https://freesound.org/people/lmbubec/sounds/118792/
+  hits/knife_flesh/0, hits/knife_flesh/1, hits/knife_flesh/2, hits/knife_flesh/3, hits/knife_flesh/4, hits/knife_flesh/5, hits/knife_flesh/6, hits/knife_flesh/7, hits/knife_flesh/8
+- mariallinas
+  https://freesound.org/people/mariallinas/sounds/222652/
+  chars/alert/woman/1
+- pushkin
+  https://freesound.org/people/pushkin/sounds/241591/
+  chars/die/woman/3
+- qubodup
+  https://opengameart.org/content/wind-hit-time-morph
+  hits/gas/0, hits/gas/3, hits/gas/6
+- rakurka
+  https://freesound.org/people/rakurka/sounds/187533/
+  ricochet/0, ricochet/1, ricochet/3, ricochet/4, ricochet/5, ricochet/7, ricochet/8
+- superfreq
+  https://freesound.org/people/superfreq/sounds/191583/
+  launch
+- tcrocker68
+  https://freesound.org/people/tcrocker68/sounds/235595/
+  chars/die/woman/1, chars/die/woman/2
+- teqstudios
+  https://freesound.org/people/teqstudios/sounds/118703/
+  hahaha
+- unfa
+  https://freesound.org/people/unfa/sounds/259300/
+  explosion_small

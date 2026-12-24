@@ -16,6 +16,7 @@ const ms = {
   Language: 'Bahasa',
   Sound: 'Bunyi',
   Music: 'Muzik',
+  Vibrate: 'Getaran',
   Effects: 'Animasi',
   'Full screen': 'Skrin penuh',
   'Install app': 'Pasang aplikasi',

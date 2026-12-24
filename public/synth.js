@@ -163,19 +163,6 @@ export function voice(out, o) {
   }
 }
 
-// Several waves whose pitches do not form a chord sound like struck metal.
-export function metal(out, { f, parts, decay, gain, ...more }) {
-  parts.forEach((ratio, i) =>
-    voice(out, {
-      ...more,
-      f: f * ratio,
-      gain: gain / (1 + i * 0.55),
-      decay: decay / (1 + i * 0.5),
-      len: decay * 4,
-    }),
-  )
-}
-
 // Echoes and a room. A loop runs twice, so its end rings into its start.
 export function echoes(out, { time, feedback = 0.35, level = 0.5 }) {
   const { n, sr, send, l, r } = out
@@ -236,20 +223,9 @@ export function room(out, { level = 0.3, decay = 0.8, damp = 0.35 }) {
 }
 
 // Loud peaks are rounded off instead of cut.
-export function finish(out, { gain = 1, peak = 0, stereo = true }) {
+export function finish(out, { gain = 1, stereo = true }) {
   const { n, l, r } = out
-  let k = gain
-  if (peak) {
-    let top = 1e-9
-    for (let i = 0; i < n; i++)
-      top = Math.max(
-        top,
-        stereo ? Math.abs(l[i]) : Math.abs(l[i] + r[i]) / 2,
-        stereo ? Math.abs(r[i]) : 0,
-      )
-    k = peak / top
-  }
-  const shape = peak ? (v) => v * k : (v) => Math.tanh(v * k) * 0.92
+  const shape = (v) => Math.tanh(v * gain) * 0.92
   if (!stereo) {
     const mono = new Float32Array(n)
     for (let i = 0; i < n; i++) mono[i] = shape((l[i] + r[i]) / 2)

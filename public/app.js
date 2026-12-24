@@ -26,6 +26,7 @@ import {
 } from './layout.js'
 import {
   canFill,
+  canBuzz,
   fill,
   leaveFill,
   canInstall,
@@ -51,6 +52,7 @@ import {
   clamp,
 } from './game.js'
 import { createSound } from './sound.js'
+import { createBuzz } from './buzz.js'
 import {
   sky,
   c,
@@ -122,6 +124,7 @@ let user = {
   owned: ['a0', 'a1', 'a2', 'a3', 'd0', 'e0'],
   sound: true,
   music: true,
+  vibrate: true,
   full: true,
   motion: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 }
@@ -170,6 +173,8 @@ const icons = {
     '<path d="M2 6h4l11 12h4M2 18h4l3-3.4M14 9.2l3-3.2h4M18.5 3l3 3-3 3M18.5 15l3 3-3 3"/>',
   copy: '<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 4.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 4.5 16"/>',
   edit: '<path d="M4 20l1-5L16 4l4 4L9 19Z"/>',
+  vibrate:
+    '<rect x="8" y="3" width="8" height="18" rx="2"/><path d="M4.5 8v8M1.5 10v4M19.5 8v8M22.5 10v4"/>',
   music:
     '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
   sound: '<path d="M3 9v6h4l6 5V4L7 9ZM17 8.5q3 3.5 0 7M20 5.5q5 6.5 0 13"/>',
@@ -194,6 +199,12 @@ function icon(b, name) {
   return b
 }
 const sound = createSound(user)
+const buzz = createBuzz(() => canBuzz && user.vibrate)
+// For what happens to the player: heard, and felt on phones that can.
+function feel(name, options) {
+  sound.play(name, options)
+  buzz(name, options?.wait)
+}
 // Something at a place in the arena is heard from that side, and quieter
 // from far away. The player's own sounds are always clear.
 function place(x, y, own = false) {
@@ -204,8 +215,6 @@ function place(x, y, own = false) {
     pan: clamp(dx * 0.7, -0.8, 0.8),
   }
 }
-// Every alien has its own voice.
-const voices = [1.12, 1.26, 1.2, 0.84, 0.96, 1.05, 1.16, 0.76, 1.32]
 function cue(e) {
   const mine = e.by === me,
     own = e.who === me || mine
@@ -213,14 +222,20 @@ function cue(e) {
   const hear = (name, level = 1, more) =>
     sound.play(name, { gain: gain * level, pan, ...more })
   if (e.type === 'hit') {
-    const rate = voices[g.ps[e.who].alien]
     const loud = own ? 1 : Math.max(1, 0.4 / gain)
     hear(e.by < 0 ? 'zap' : 'slice', loud)
-    hear('yelp', loud * 0.8, { rate, wait: 0.05 })
-    if (e.who === me) hear('doomed', 1, { wait: 0.2 })
-    else if (mine) hear('score', 1, { wait: 0.3 })
-    if (own) sound.duck(0.7)
-  } else if (e.type === 'power') hear(e.kind, own ? 1 : 0.5)
+    // Every alien has its own voice.
+    hear('yelp' + g.ps[e.who].alien, loud * 0.8, { wait: 0.06 })
+    if (e.who === me) hear('doomed', 1, { wait: 0.45 })
+    else if (mine) hear('score', 1, { wait: 0.35 })
+    if (own) {
+      sound.duck(0.7)
+      buzz(mine ? 'slice' : 'doomed')
+    }
+    return
+  }
+  if (own) buzz(e.type === 'power' ? e.kind : e.type)
+  if (e.type === 'power') hear(e.kind, own ? 1 : 0.5)
   else if (e.type === 'throw')
     hear('throw', own ? 1 : 0.7, { rate: g.ps[e.who].mega ? 0.72 : 1 })
   else hear(e.type, own ? 1 : 0.7)
@@ -243,7 +258,7 @@ function listen(secs) {
   sound.calm(paused ? 0.35 : g.breakTime ? 0.3 : g.ps[me].alive ? 1 : 0.65)
   if (g.breakTime) return
   const count = g.t < 0 ? Math.ceil(-g.t) : 0
-  if (count !== heard.count) sound.play(count ? 'tick' : 'go')
+  if (count !== heard.count) feel(count ? 'tick' : 'go')
   heard.count = count
   if (count) return
   const once = (name, now, action) => {
@@ -255,14 +270,14 @@ function listen(secs) {
     sound.play(name, { gain: gain * level, pan })
   }
   once('closing', secs <= closeTime, () => {
-    sound.play('alarm')
+    feel('alarm')
     sound.rush()
   })
-  if (secs <= 5) once('second' + secs, secs > 0, () => sound.play('clock'))
+  if (secs <= 5) once('second' + secs, secs > 0, () => feel('clock'))
   const now = performance.now()
   if (secs <= closeTime && inDanger() && now > (heard.warned || 0)) {
     heard.warned = now + 480
-    sound.play('warn', { gain: 0.8 })
+    feel('warn', { gain: 0.8 })
   }
   const h = hazard(g.arena, g.t)
   if (g.arena === 1) {
@@ -271,7 +286,11 @@ function listen(secs) {
       strikes(1, next).forEach((s) => there('fall', s.x, s.y)),
     )
     once('landed', h.active, () =>
-      strikes(1, h).forEach((s) => there('impact', s.x, s.y, 1.3)),
+      strikes(1, h).forEach((s) => {
+        there('impact', s.x, s.y, 1.3)
+        const p = g.ps[me]
+        if (p.alive && Math.hypot(p.x - s.x, p.y - s.y) < 420) buzz('impact')
+      }),
     )
   } else if (g.arena !== 2)
     once('hazard', h.active, () =>
@@ -284,7 +303,7 @@ function listen(secs) {
   g.ps.forEach((p, i) => {
     if (p.emote > heard.emotes[i]) {
       const { gain, pan } = place(p.x, p.y, i === me)
-      sound.play('emote', { gain, pan, rate: voices[p.alien] })
+      sound.play('emote' + p.alien, { gain, pan })
     }
     heard.emotes[i] = p.emote
   })
@@ -333,11 +352,11 @@ const topUp = createTopUp({
   field,
   tile,
   toast: (s) => toast(s),
-  play: sound.play,
+  play: feel,
   reload(message, success) {
     if (page === 'home' || page === 'shop') show(page)
     toast(message)
-    sound.play(success ? 'reward' : 'error')
+    feel(success ? 'reward' : 'error')
   },
 })
 const topUpTab = 3
@@ -383,8 +402,7 @@ function button(label, x, y, w, h, action, cls = '', size = 30) {
     b.setAttribute('aria-pressed', String(cls.includes('aqua')))
   b.onclick = () => {
     // The round buttons of a match have sounds of their own.
-    if (!cls.includes('round'))
-      sound.play(cls.includes('back') ? 'back' : 'tap')
+    if (!cls.includes('round')) feel(cls.includes('back') ? 'back' : 'tap')
     if (!filled) fillScreen()
     action()
   }
@@ -558,7 +576,7 @@ const social = createFriends({
   iconButton,
   field,
   back,
-  play: sound.play,
+  play: feel,
   user,
   playerName,
   openRoom(join) {
@@ -639,7 +657,7 @@ function shelves() {
   const action = upgrade ? tr('Upgrade') : tr('Buy')
   const goTopUp = () => {
     const missing = amount(Math.abs(cost) - user[currency])
-    sound.play('error', { wait: 0.06 })
+    feel('error', { wait: 0.06 })
     openTopUp()
     toast(
       tr('You need {amount} more {currency}.', {
@@ -656,7 +674,7 @@ function shelves() {
     }
     if (shopOrigin === 'aliens' && fieldName === 'alien') pick = selected
     save()
-    sound.play(owned ? 'equip' : 'buy')
+    feel(owned ? 'equip' : 'buy')
     show('shop')
     if (discs && !owned && selected && !upgrade)
       toast(
@@ -710,7 +728,7 @@ function confirmChoice(question, detail, action, execute, cost) {
   decision.querySelector('p').textContent = detail
   cancel.textContent = tr('Cancel')
   cancel.onclick = () => {
-    sound.play('back')
+    feel('back')
     decision.close()
   }
   yes.textContent = action
@@ -861,17 +879,23 @@ function show(s) {
     }
     soundToggle(623, 345, 241)
     musicToggle(874, 345, 241)
-    toggle('effects', tr('Effects'), 623, 442, 492, user.motion, (on) => {
+    const row = canBuzz ? 241 : 492
+    toggle('effects', tr('Effects'), 623, 442, row, user.motion, (on) => {
       user.motion = on
       document.body.classList.toggle('reduced', !on)
     })
+    if (canBuzz)
+      toggle('vibrate', tr('Vibrate'), 874, 442, row, user.vibrate, (on) => {
+        user.vibrate = on
+        buzz('go')
+      })
     extras.forEach((add, i) =>
       add(623 + i * 251, 539, extras.length > 1 ? 241 : 492),
     )
     const submit = () => {
       if (/[^A-Za-z0-9 _-]/.test(input.value)) {
         input.setAttribute('aria-invalid', 'true')
-        sound.play('error')
+        feel('error')
         input.focus()
         return toast(tr('Use letters A–Z, numbers, spaces, - or _.'))
       }
@@ -968,7 +992,7 @@ function show(s) {
       if (/^[A-Z0-9]{6}$/.test(code)) connect(false)
       else {
         input.setAttribute('aria-invalid', 'true')
-        sound.play('error')
+        feel('error')
         input.focus()
         toast(tr('Enter a six-character code'))
       }
@@ -1196,7 +1220,7 @@ function connect(create) {
       const before = room?.players.filter(Boolean).length,
         here = m.players.filter(Boolean).length
       if (before && here > before && page !== 'battle')
-        sound.play('join', { rate: 0.9 + here * 0.09 })
+        feel('join', { rate: 0.9 + here * 0.09 })
       room = m
       me = m.id
       arena = m.arena
@@ -1251,7 +1275,7 @@ function follow(state) {
   if (g.ps[me].alive) focus = me
   else if (!g.ps[focus].alive && now - fallen > sceneTime) spectateNext()
   if (ended) {
-    sound.play(g.winner === me ? 'roundWin' : 'roundLose', { wait: sceneTime })
+    feel(g.winner === me ? 'roundWin' : 'roundLose', { wait: sceneTime })
     if (g.champion < 0) sound.expect(nextArena(g))
   }
   if (nextRound || dropped || ended) show('battle')
@@ -1294,9 +1318,9 @@ function finish() {
   paused = false
   show('results')
   const won = g.champion === me
-  sound.play(won ? 'victory' : 'defeat')
-  sound.play('coins', { wait: won ? 2.1 : 1.5, gain: 0.8 })
-  sound.menu(won ? 2.9 : 2)
+  feel(won ? 'victory' : 'defeat')
+  sound.play('coins', { wait: won ? 2.4 : 1.9, gain: 0.8 })
+  sound.menu(won ? 3.1 : 2.6)
 }
 
 const pauseButton = () =>
