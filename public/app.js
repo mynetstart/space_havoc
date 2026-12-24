@@ -29,9 +29,6 @@ import {
   canBuzz,
   fill,
   leaveFill,
-  canInstall,
-  install,
-  watchInstall,
   catchBack,
   onBack,
 } from './phone.js'
@@ -50,6 +47,8 @@ import {
   hazard,
   strikes,
   clamp,
+  placings,
+  rewards,
 } from './game.js'
 import { createSound } from './sound.js'
 import { createBuzz } from './buzz.js'
@@ -181,7 +180,6 @@ const icons = {
   effects:
     '<path d="M10 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM19 15l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1Z"/>',
   full: '<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" stroke-width="3"/>',
-  install: '<path d="M12 3v12M7 10l5 5 5-5M4 20h16" stroke-width="3"/>',
   exit: '<path d="M10 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5M16 7l5 5-5 5M21 12H9"/>',
   emote0:
     '<path d="M12 21C1 13 2 4 8 4q3 0 4 3 1-3 4-3c6 0 7 9-4 17Z" fill="currentColor"/>',
@@ -326,6 +324,7 @@ let socket,
   entered = 0,
   paused = false,
   ranking,
+  myPlace,
   reward = 0
 let last = 0,
   net,
@@ -947,7 +946,6 @@ function show(s) {
     })
   } else if (s === 'settings') {
     back(home)
-    const extras = settings()
     const input = field(
       typedName ?? user.name,
       tr('Player name'),
@@ -988,9 +986,11 @@ function show(s) {
         user.vibrate = on
         buzz('go')
       })
-    extras.forEach((add, i) =>
-      add(623 + i * 251, 539, extras.length > 1 ? 241 : 492),
-    )
+    if (canFill)
+      toggle('full', tr('Full screen'), 623, 539, 492, user.full, (on) => {
+        user.full = on
+        on ? fill() : leaveFill()
+      })
     const submit = () => {
       if (!validName(input.value)) {
         input.setAttribute('aria-invalid', 'true')
@@ -1240,33 +1240,6 @@ const standings = () => ({
   x: 598 - side.left * 0.3,
   w: 632 + side.left * 0.3 + side.right,
 })
-function settings() {
-  const extras = []
-  if (canFill)
-    extras.push((x, y, w) =>
-      toggle('full', tr('Full screen'), x, y, w, user.full, (on) => {
-        user.full = on
-        on ? fill() : leaveFill()
-      }),
-    )
-  if (canInstall())
-    extras.push((x, y, w) =>
-      icon(
-        button(
-          tr('Install app'),
-          x,
-          y,
-          w,
-          84,
-          () => install(toast),
-          '',
-          w < 280 ? 22 : 30,
-        ),
-        'install',
-      ),
-    )
-  return extras
-}
 function quickPlay() {
   mode = 'quick'
   me = 0
@@ -1410,8 +1383,9 @@ function finish() {
     socket = null
     finished?.close()
   }
-  ranking = g.ps.slice().sort((a, b) => b.score - a.score)
-  reward = ranking[0].score === g.ps[me].score ? 120 : 30 + g.ps[me].score * 10
+  ranking = placings(g.ps)
+  myPlace = ranking.find((r) => r.player === g.ps[me]).place
+  reward = rewards[myPlace - 1]
   user.coins += reward
   save()
   paused = false
@@ -1823,7 +1797,7 @@ function draw(time) {
     podium(347, 364, 0.295, tone)
     alien(user.alien, 347, 271 + wave * 0.48, 0.917, 0.25, t)
     text(tr('Player name'), 347, 423, 27, cyan)
-    card(590, 139, 558, canFill || canInstall() ? 529 : 427, cyan)
+    card(590, 139, 558, canFill ? 529 : 427, cyan)
     text(tr('Language'), 624, 193, 30, '#fff', null, 0, 'left')
   } else if (page === 'mode' || page === 'invite') {
     social.draw(t, wave, code)
@@ -2093,7 +2067,7 @@ function draw(time) {
           tab === 0
             ? alien(i, cx, cy + 6, 0.65, 0, t, true)
             : emote(i, cx, cy, 1.35),
-        { time: t, seed: i, badge: tab === 0 && i >= 6 && tr('NEW') },
+        { time: t, seed: i },
       )
     })
     if (tab === 2) {
@@ -2104,7 +2078,7 @@ function draw(time) {
     renderBattle(t, elapsed)
   } else if (page === 'results') {
     title(g.champion === me ? tr('VICTORY!') : tr('MATCH RESULTS'), gold)
-    const top = ranking[0]
+    const top = ranking[0].player
     const { x: from, w: wide } = standings(),
       end = from + wide,
       left = 318 - side.left * 0.6
@@ -2113,7 +2087,7 @@ function draw(time) {
     text(tr('Player'), from + 148, 152, 23, '#b8b2f5', null, 0, 'left')
     text('KOs', end - 180, 152, 23, '#b8b2f5', null)
     text(tr('Wins'), end - 80, 152, 23, '#b8b2f5', null)
-    ranking.forEach((p, i) => {
+    ranking.forEach(({ player: p, place }, i) => {
       const slide = user.motion
         ? 1 - Math.min(1, Math.max(0, (t - entered - i * 0.065) * 4))
         : 0
@@ -2132,10 +2106,6 @@ function draw(time) {
         mine ? lime : i ? '#453f96' : gold,
         mine ? 3.5 : 2.5,
       )
-      const place =
-        i && p.score === ranking[i - 1].score
-          ? ranking.findIndex((q) => q.score === p.score) + 1
-          : i + 1
       const medal = [gold, '#cfdeff', '#ffaf8a', '#9999bf'][place - 1]
       oval(from + 50, y, 20, 20, medal, navyColor, 2)
       text(place, from + 50, y + 1, 26, navyColor, null)
@@ -2153,9 +2123,8 @@ function draw(time) {
     })
     box(from + 20, 491, wide - 40, 65, 20, '#080e29a6')
     const earned = '+' + reward
-    const position = ranking.findIndex((p) => p.score === g.ps[me].score) + 1
     text(tr('Your place'), from + 44, 525, 23, '#d7e7ff', null, 0, 'left')
-    text('#' + position, from + wide * 0.4, 525, 34, lime)
+    text('#' + myPlace, from + wide * 0.4, 525, 34, lime)
     box(from + wide * 0.48, 506, 2, 36, 1, '#384c81')
     text(
       tr('Coins earned'),
@@ -2191,7 +2160,6 @@ function relayout() {
 }
 window.addEventListener('resize', relayout)
 window.addEventListener('orientationchange', relayout)
-watchInstall(() => page === 'settings' && show(page))
 onBack(() => {
   if (decision.open) {
     decision.close()

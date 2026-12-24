@@ -19,10 +19,7 @@ const ms = {
   Vibrate: 'Getaran',
   Effects: 'Animasi',
   'Full screen': 'Skrin penuh',
-  'Install app': 'Pasang aplikasi',
   Save: 'Simpan',
-  'Tap Share, then Add to Home Screen':
-    'Tekan Kongsi, kemudian Tambah ke Skrin Utama',
   'Turn your phone sideways': 'Pusing telefon anda',
   'Play in landscape for a full view of the arena.':
     'Main melintang untuk lihat seluruh arena.',
@@ -132,7 +129,6 @@ const ms = {
   'Rotate disc': 'Putar cakera',
   'Drag to rotate': 'Seret untuk putar',
   Starter: 'Asas',
-  NEW: 'BARU',
   BEST: 'JIMAT',
   Heart: 'Hati',
   Star: 'Bintang',

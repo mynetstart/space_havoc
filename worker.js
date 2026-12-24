@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers'
 import { discId } from './public/discs.js'
 import { session, hub, identity } from './friends.js'
 import { redeem } from './redeem.js'
+import { rivals } from './rivals.js'
 export { Friends } from './friends.js'
 import { game, step, dt, empty, clamp, names } from './public/game.js'
 import { pack, hear, count, labels, keep, protocol } from './public/net.js'
@@ -245,7 +246,8 @@ export class ArenaRoom extends DurableObject {
   start() {
     clearTimeout(this.countdown)
     clearTimeout(this.idle)
-    this.match = game(this.arena, this.roster())
+    const players = this.roster()
+    this.match = game(this.arena, players, rivals(players))
     this.inputs = [empty(), empty(), empty(), empty()]
     let last = Date.now(),
       acc = 0,

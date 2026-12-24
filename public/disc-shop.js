@@ -4,7 +4,6 @@ import {
   c,
   podium,
   disc,
-  at,
   text,
   box,
   oval,
@@ -87,7 +86,7 @@ export function shopCard(
     locked,
   },
   render,
-  { time = 0, seed = 0, badge } = {},
+  { time = 0, seed = 0 } = {},
 ) {
   const i = seed,
     r = 24
@@ -149,20 +148,6 @@ export function shopCard(
     text(label, w / 2 + 15, 181, 23, cost < 0 ? '#41f2ff' : '#ffd946', null)
   }
   c.restore()
-  if (badge)
-    at(w - 36, 13, 1, -0.14, () => {
-      box(
-        -42,
-        -18,
-        84,
-        36,
-        16,
-        linear(-18, 36, '#ff7ed3', '#ff0b90'),
-        '#fface0',
-        1.8,
-      )
-      text(badge, 0, 1, 22, 'white', '#b51e81', 2)
-    })
   if (locked) padlock(23, 23)
   else if (active) tick(23, 23)
   c.restore()
@@ -319,7 +304,7 @@ export function createDiscShop({ user, button, el, choose }) {
         locked: isLocked(user, n),
       },
       (cx, cy) => thumb(i, cx, cy, 74),
-      { time, seed: i, badge: !old && i === 2 && tr('NEW') },
+      { time, seed: i },
     )
   }
   function showcase() {

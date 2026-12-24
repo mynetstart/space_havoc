@@ -130,18 +130,33 @@ function separate(p, bumper, r) {
 }
 export const empty = () => ({ x: 0, y: 0, fire: false, dash: false })
 
-export function game(arena, players) {
+// Coins for each place at the end of a match.
+export const rewards = [30, 15, 10, 5]
+// Rounds won decide the places, then knockouts. Players who are still level
+// share a place.
+export function placings(ps) {
+  const order = (a, b) => b.score - a.score || b.kos - a.kos
+  const sorted = ps.slice().sort(order)
+  return sorted.map((player) => ({
+    player,
+    place: sorted.findIndex((p) => !order(p, player)) + 1,
+  }))
+}
+
+// Bots sit in the empty seats. They may bring their own name and character.
+export function game(arena, players, bots = []) {
   const available = names
     .map((_, i) => i)
-    .filter((i) => !players.some((p) => p?.alien === i))
+    .filter((i) => ![...players, ...bots].some((p) => p?.alien === i))
   const ps = home.map((_, i) => {
-    const alien = players[i]?.alien ?? available.shift()
+    const seat = players[i] || bots[i]
+    const alien = seat?.alien ?? available.shift()
     return {
       alien,
-      name: players[i]?.name || names[alien],
-      skin: players[i]?.skin || 0,
+      name: seat?.name || names[alien],
+      skin: seat?.skin || 0,
       bot: !players[i],
-      emoji: players[i]?.emoji || 0,
+      emoji: seat?.emoji || 0,
       score: 0,
       kos: 0,
     }

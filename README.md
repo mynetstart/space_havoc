@@ -19,7 +19,6 @@ Permainan arena cakera plasma untuk pelayar desktop dan telefon dalam mod landsk
 - **Kamera dan radar** — Kamera ikut watak anda selepas kiraan mula. Lingkaran putih pada radar menandakan kedudukan anda. Berlindung di belakang penghadang untuk memintas lontaran lawan. Cakera yang berpatah balik boleh menembusi penghadang.
 - **Pratonton watak** — Dalam menu Aliens, seret watak ke kiri atau kanan untuk melihatnya dari sudut lain. Dengan papan kekunci, fokus pada watak dan tekan anak panah kiri atau kanan.
 - **Skrin penuh** — Pada Android, ketikan pertama membuka skrin penuh. Matikan suis Full screen dalam Settings jika tidak mahu.
-- **Pasang sebagai app** — Tekan Install app dalam Settings. Pada iPhone, tekan Share dalam Safari, kemudian Add to Home Screen.
 - **Butang kembali telefon** — Menutup satu skrin. Semasa perlawanan, ia membuka atau menutup menu. Untuk keluar, tekan Leave match dan sahkan.
 - **Bahasa** — Pilih English atau Bahasa Melayu dalam Settings (Tetapan).
 - **Animasi** — Matikan suis Motion (Animasi) dalam Settings untuk mengurangkan zarah, gegaran dan gerakan kamera.
@@ -63,7 +62,7 @@ Setiap Remix ialah naik taraf bagi cakera Plasma dengan reka bentuk yang sama. C
 | Inferno | 850 syiling | 9,000 syiling |
 | Royal | 100 permata | 12,000 syiling |
 
-Remix ialah kosmetik berasingan. Semua pemain mendapat kelajuan, jarak dan saiz perlanggaran yang sama untuk jenis lontaran yang sama. Pemain baharu bermula dengan 0 syiling dan 0 permata. Setiap kemenangan memberi 120 syiling. Perlawanan tidak memberi permata. Pemain lain mendapat 30 syiling dan 10 lagi bagi setiap mata. Baki dan pemilikan disimpan dalam pelayar seperti skin asal. Pelayan mengesahkan julat ID skin sahaja.
+Remix ialah kosmetik berasingan. Semua pemain mendapat kelajuan, jarak dan saiz perlanggaran yang sama untuk jenis lontaran yang sama. Pemain baharu bermula dengan 0 syiling dan 0 permata. Setiap perlawanan memberi syiling mengikut tempat: 30, 15, 10 dan 5 (`rewards` dalam `public/game.js`). Tempat ditentukan oleh bilangan pusingan yang dimenangi, kemudian KO. Pemain yang masih seri berkongsi tempat. Perlawanan tidak memberi permata. Baki dan pemilikan disimpan dalam pelayar seperti skin asal. Pelayan mengesahkan julat ID skin sahaja.
 
 ## Top Up dan kod redeem
 
@@ -110,11 +109,11 @@ Semua teks antara muka melalui `tr()` dalam `public/ui-copy.js`. Kunci ialah tek
 
 Panel dan tajuk dalam `public/ui-art.js` dilukis sekali melalui `still()` dan digunakan semula supaya menu kekal ringan. Gunakan `still()` hanya untuk lukisan yang tidak bergerak.
 
-`public/phone.js` mengurus skrin penuh, pemasangan dan butang kembali. `public/manifest.webmanifest` dan `public/icons/` membolehkan game dipasang pada skrin utama telefon.
+`public/phone.js` mengurus skrin penuh, getaran dan butang kembali. `public/manifest.webmanifest` dan `public/icons/` membolehkan game dipasang pada skrin utama telefon melalui menu pelayar.
 
 Sambungan `/friends` menggunakan Durable Object `Friends`. Jadual SQLite menyimpan kod, ringkasan kriptografi kuki sesi, nama, pilihan alien, permintaan dan hubungan rakan. Kuki HttpOnly dikeluarkan oleh `POST /friends/session`. Status dalam talian dikira daripada sambungan WebSocket aktif. Jemputan dihantar melalui bilik peribadi yang mengesahkan keahlian pengirim, kemudian pelayan menyemak hubungan dan status penerima.
 
-- Maksimum empat pemain. Bot mengisi tempat kosong. Alien sama akan ditukar kepada alien lain yang tersedia.
+- Maksimum empat pemain. Bot mengisi tempat kosong dengan nama dan alien rawak daripada `rivals.js`. Alien sama akan ditukar kepada alien lain yang tersedia.
 - Dalam bilik peribadi, jika hos keluar, pemain seterusnya mengambil alih. Bot menggantikan pemain yang terputus semasa perlawanan. Rakan baharu boleh masuk di lobi sebelum perlawanan bermula atau selepas perlawanan tamat.
 - Perlawanan sentiasa dalam talian dan diteruskan ketika menu jeda dibuka.
 - Bilik disimpan dalam memori. Bilik kosong dibersihkan dan lobi tanpa perlawanan ditutup selepas tiga minit. Deployment atau restart boleh menamatkan sesi aktif.
