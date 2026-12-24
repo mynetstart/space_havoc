@@ -1,50 +1,101 @@
 import { tr } from './ui-copy.js'
-import { panel } from './ui-art.js'
+import { loot } from './loot.js'
 import { c, at, text, textWidth, box, oval, star, coin, gem } from './art.js'
-import { shopCard } from './disc-shop.js'
 import { amount } from './discs.js'
 import { glow } from './forge.js'
-import { side, shelf } from './layout.js'
+import { side, columns } from './layout.js'
 import { packs, ringgit, cleanCode, isCode } from './packs.js'
 
 const gold = '#ffd946',
   aqua = '#41f2ff',
   soft = '#d6d2ff'
-const place = (i) => shelf(i, 118)
+const place = (i) => {
+  const { x, w } = columns(3, 500 + side.left * 0.48, 1252, 18)[i % 3]
+  return [x, 124 + Math.floor(i / 3) * 232, w, 214]
+}
 // The card with the code field, next to the packs.
-const card = () => ({ x: 49 - side.left, w: 416 + side.left * 0.5 })
+const card = () => ({ x: 30 - side.left, w: 440 + side.left * 0.48 })
 const label = (pack) =>
   pack.coins
     ? amount(pack.coins) + ' ' + tr('coins')
     : amount(pack.gems) + ' ' + tr('diamonds')
-// Positions from back to front, one list for each pack size.
-const piles = [
-  [
-    [-17, 9],
-    [17, 9],
-    [0, -9],
-  ],
-  [
-    [-33, 14],
-    [0, 16],
-    [33, 14],
-    [-17, -4],
-    [17, -4],
-    [0, -23],
-  ],
-  [
-    [-48, 17],
-    [-16, 20],
-    [16, 20],
-    [48, 17],
-    [-32, 0],
-    [0, 2],
-    [32, 0],
-    [-16, -18],
-    [16, -18],
-    [0, -36],
-  ],
-]
+const art = (i) => (i < 3 ? 'coins' : 'gems') + (1 + (i % 3))
+function gradient(y, h, stops) {
+  const g = c.createLinearGradient(0, y, 0, y + h)
+  stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s))
+  return g
+}
+function packCard(i, pack, t, hover) {
+  const [left, top, w, h] = place(i)
+  const goldPack = !!pack.coins
+  const tone = goldPack ? '#ffcc50' : '#5aeaff'
+  const bright = goldPack ? '#fff4ba' : '#cbfcff'
+  const edge = goldPack ? '#b5743a' : '#267bbe'
+  const mid = w * 0.5
+  at(left, top - (hover ? 3 : 0), 1, 0, () => {
+    box(0, 5, w, h, 23, '#050a25')
+    box(
+      0,
+      0,
+      w,
+      h,
+      23,
+      gradient(
+        0,
+        h,
+        goldPack
+          ? ['#422755', '#341e43', '#130f31']
+          : ['#193c77', '#142558', '#100f31'],
+      ),
+      gradient(0, h, [hover ? bright : tone, edge, '#414a94']),
+      hover ? 4 : 2,
+    )
+    c.save()
+    c.clip()
+    glow(
+      c,
+      mid,
+      78,
+      w * 0.6,
+      goldPack ? '#ff9e23' : '#16beff',
+      hover ? 0.6 : 0.4,
+    )
+    for (let j = 0; j < 7; j++) {
+      star(
+        14 + ((j * 59 + i * 31) % (w - 28)),
+        17 + ((j * 47 + i * 19) % 85),
+        3 + 2 * Math.sin(t * 3 + j),
+        bright,
+      )
+    }
+    box(0, 165, w, h - 165, 0, '#070d2ac9')
+    box(14, 165, w - 28, 1.5, 0, tone + '70')
+    c.restore()
+    // Small upper bevel and matching reflections in each display case.
+    box(22, 1.5, w - 44, 2, 1, bright + '53')
+    const extent = 103 + (i % 3) * 5
+    oval(mid, 114, 59, 7, '#04052266')
+    oval(mid, 113, 49, 3, tone + '42')
+    loot(c, art(i), mid, 66 + Math.sin(t * 2.2 + i) * 1.8, extent + 12, extent)
+    text(amount(pack.coins || pack.gems), mid, 143, 36, '#fff', '#090e32', 5)
+    text(ringgit(pack.price), mid, 190, 25, tone, null)
+    if (pack.best) {
+      const label = tr('BEST')
+      const width = textWidth(label, 18) + 27
+      box(
+        w - width - 4,
+        -6,
+        width,
+        27,
+        9,
+        gradient(-6, 30, ['#ff71bc', '#de1966']),
+        '#ffbcdf',
+        1.5,
+      )
+      text(label, w - 4 - width / 2, 8, 18, '#fff', null)
+    }
+  })
+}
 
 export function createTopUp({
   user,
@@ -55,6 +106,7 @@ export function createTopUp({
   toast,
   play,
   reload,
+  inspect,
 }) {
   let cards = [],
     input,
@@ -139,12 +191,13 @@ export function createTopUp({
         label(pack) + ' ' + tr('for') + ' ' + ringgit(pack.price),
         ...place(i),
         false,
-        () => toast(tr('Buying with RM opens soon')),
+        () => inspect(art(i), label(pack), ringgit(pack.price), !!pack.coins),
       ),
     )
     const { x, w } = card()
     input = field('', tr('Redeem code'), x + 30, 404, w - 60, 20)
     input.className = 'redeem-input'
+    input.placeholder = 'XXXX  XXXX  XXXX'
     input.spellcheck = false
     input.onkeydown = (e) => {
       if (e.key === 'Enter') send()
@@ -157,23 +210,10 @@ export function createTopUp({
   }
   function gift(t, mid) {
     const wave = user.motion ? Math.sin(t * 2.2) : 0
-    glow(c, mid, 222, 150, won ? gold : '#ff4ec8', 0.36)
-    oval(mid, 288, 78, 11, '#07061f99')
-    at(mid, 226 + wave * 3, 1, wave * 0.025, () => {
-      box(-60, -14, 120, 72, 12, '#7a3df0', '#0b0930', 5)
-      box(-60, 32, 120, 26, 12, '#5a23c9')
-      box(-13, -14, 26, 72, 0, gold)
-      box(-70, -38, 140, 32, 10, '#9a62ff', '#0b0930', 5)
-      box(-62, -34, 124, 6, 3, '#d3b8ff')
-      box(-14, -38, 28, 32, 0, '#ffe98a')
-      for (const side of [-1, 1]) {
-        c.save()
-        c.rotate(side * 0.5)
-        oval(side * 21, -52, 24, 13, gold, '#0b0930', 5)
-        oval(side * 22, -52, 11, 5, '#d8860f')
-        c.restore()
-      }
-      oval(0, -44, 11, 10, '#ffe98a', '#0b0930', 4)
+    glow(c, mid, 215, 204, won ? gold : '#b566ff', 0.51)
+    oval(mid, 303, 94, 11, '#0705268f')
+    at(mid, 220 + wave * 3, 1, wave * 0.03, () => {
+      loot(c, 'chest', 0, 0, 196, 178)
     })
     const age = (performance.now() - wonAt) / 1000
     for (let i = 0; i < 12; i++) {
@@ -192,7 +232,17 @@ export function createTopUp({
   function draw(t) {
     const { x: left, w: wide } = card(),
       mid = left + wide / 2
-    panel(left, 118, wide, 562, gold)
+    box(left, 129, wide, 556, 30, '#06072a')
+    box(
+      left,
+      124,
+      wide,
+      556,
+      30,
+      gradient(124, 556, ['#412176', '#161541', '#101338']),
+      gradient(124, 556, ['#e7adff', '#9c72e6', '#6255bd']),
+      2.6,
+    )
     gift(t, mid)
     if (won) {
       const parts = [
@@ -212,32 +262,24 @@ export function createTopUp({
       text(tr('Got a code? Enter it here'), mid, 379, 22, soft, null)
     }
     text(tr('Each code works once per player'), mid, 640, 22, soft, null)
-    packs.forEach((pack, i) => {
-      const size = i % 3
-      const draw = pack.coins ? coin : gem
-      shopCard(
-        {
-          place: place(i),
-          name: amount(pack.coins || pack.gems),
-          tone: pack.coins ? '#ffab16' : '#1edefb',
-          edge: '#ffffff',
-          hover: cards[i]?.matches(':hover'),
-          price: ringgit(pack.price),
-        },
-        (cx, cy) =>
-          piles[size].forEach(([dx, dy]) =>
-            draw(cx + dx, cy + dy + 2, size ? 1.55 : 1.9),
-          ),
-        { time: t, seed: i, badge: pack.best && tr('BEST') },
-      )
-    })
+    packs.forEach((pack, i) =>
+      packCard(
+        i,
+        pack,
+        t,
+        cards[i]?.matches(':hover') || cards[i]?.matches(':focus-visible'),
+      ),
+    )
     const [x, , w] = place(1)
-    text(tr('Buying with RM opens soon'), x + w / 2, 596, 30, gold)
+    const width = w * 3 + 36,
+      midPacks = x + w / 2
+    box(midPacks - width / 2, 586, width, 94, 22, '#0a1034ea', '#3b4b8b', 2)
+    text(tr('Buying with RM opens soon'), midPacks, 614, 26, '#dfe6ff', null)
     text(
       tr('Until then, win matches or redeem a code'),
-      x + w / 2,
-      638,
-      23,
+      midPacks,
+      650,
+      22,
       soft,
       null,
     )

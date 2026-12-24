@@ -1,3 +1,4 @@
+import { loot } from './loot.js'
 import { tr } from './ui-copy.js'
 import {
   c,
@@ -215,91 +216,76 @@ export function runway(t) {
       }
     })
 }
-export function crown(x, y, s) {
-  at(x, y, s, -0.09, () => {
-    const face = gradient(-34, 60, '#fff3a3', '#ffca21', '#f07f0b')
-    poly(
-      [
-        [-48, -20],
-        [-20, -5],
-        [0, -34],
-        [20, -5],
-        [48, -20],
-        [35, 19],
-        [-35, 19],
-      ],
-      face,
-      ink,
-      6,
-    )
-    poly(
-      [
-        [-42, -13],
-        [-19, 2],
-        [0, -27],
-        [19, 2],
-        [42, -13],
-        [20, 9],
-        [-20, 9],
-      ],
-      '#fff185',
-    )
-    box(-39, 15, 78, 12, 6, '#ffe05c', ink, 4)
-    poly(
-      [
-        [0, -13],
-        [8, -2],
-        [0, 9],
-        [-8, -2],
-      ],
-      '#ff4587',
-      '#9d3808',
-    )
-    for (const [a, b] of [
-      [-47, -19],
-      [0, -34],
-      [47, -19],
-    ])
-      oval(a, b, 7, 7, '#ffda3e', ink, 3)
-  })
-}
-export function winner(x, t) {
-  light(x, 350, 273, '#ffb02068')
-  at(x, 358, 1, 0, () => {
-    c.rotate(t * 0.11)
-    for (let i = 0; i < 12; i++) {
-      c.rotate(Math.PI / 6)
+// Project the champion onto the bright central deck. The name and title
+// sit below the ship, clear of antennae, wings and the animated crown.
+export function winner(x, t, top, age) {
+  const rise = Math.min(1, Math.max(0, age / 0.55))
+  const lift = 16 * (1 - rise) ** 3
+  const beat = Math.sin(t * 2.4)
+  light(x, 322, 300, '#873cff85')
+  light(x, 291, 244, '#ffc83c6b')
+  at(x, 354, 1, 0, () => {
+    c.rotate(t * 0.085)
+    for (let i = 0; i < 14; i++) {
+      c.rotate(Math.PI / 7)
       poly(
         [
           [0, 0],
-          [-24, -273],
-          [55, -274],
+          [-16, -262],
+          [44, -262],
         ],
-        gradient(-274, 274, '#ffba1000', '#ffb82316', '#ffed7b3a'),
+        gradient(-262, 262, '#ffde6400', '#ffc02e16', '#fff49b47'),
       )
     }
   })
-  crown(x, 168 + Math.sin(t * 2) * 5, 0.94)
-  for (const d of [-1, 1])
-    at(x + 92 * d, 448, 1, 0, () => {
-      c.scale(d, 1)
-      for (let i = 0; i < 8; i++) {
-        const a = i * 0.16
-        at(Math.sin(a) * 98, Math.cos(a) * 94 - 91, 1, -a, () => {
-          poly(
-            [
-              [0, 0],
-              [6, -17],
-              [24, -26],
-              [20, -10],
-            ],
-            i % 2 ? '#ffae26' : '#ffdf60',
-            ink,
-            2,
-          )
-        })
-      }
+  // Rising sparks and ribbon confetti stay clear of the standings.
+  for (let i = 0; i < 33; i++) {
+    const phase = (t * (0.17 + (i % 4) * 0.025) + i * 0.617) % 1
+    const u =
+      (i % 2 ? 1 : -1) * (127 + ((i * 71) % 128)) + Math.sin(t * 2 + i) * 13
+    const y = 486 - phase * 384
+    const tone = ['#ffe274', '#ff85e9', '#8affff', '#faffed'][i % 4]
+    c.save()
+    c.globalAlpha = Math.sin(Math.PI * phase)
+    if (i % 3 === 0) star(x + u, y, 4 + (i % 9), tone)
+    else
+      at(x + u, y, 1, i + t * 1.6, () => {
+        c.scale(0.6 + 0.38 * Math.sin(i + t * 5), 1)
+        box(-4, -7, 8, 14, 2, tone)
+      })
+    c.restore()
+  }
+  at(x, 448 + lift, 1, 0, () => {
+    light(0, 20, 196, '#00cfff81')
+    loot(c, 'podium', 0, 19, 469, 271)
+    oval(0, 0, 90, 18, '#0d0e477d')
+    star(-147, 6, 6 + beat * 4, '#fffce7')
+    star(131, -16, 6 - beat * 5, '#fffce7')
+    star(26, 76, 6 + beat * 4, '#fff5be')
+    const bounce = 5 * beat
+    alien(top.alien, 0, -133 + bounce, 1.225, 1, t, false, { calm: !t })
+    at(0, -336 + bounce * 0.9, 1, -0.11 + beat * 0.06, () => {
+      light(0, 0, 84, '#ffe95188')
+      loot(c, 'crown', 0, 0, 104, 83)
+      star(-34, -18, 7 + beat * 5, '#fff')
     })
+  })
+  const tag = tr('CHAMPION')
+  const width = textWidth(tag, 25) + 40
+  for (const d of [-1, 1])
+    at(x, 622, 1, 0, () => {
+      c.scale(d, 1)
+      poly(
+        [
+          [width / 2, -2],
+          [width / 2 + 70, 0],
+          [width / 2, 2],
+        ],
+        '#ffc638',
+      )
+    })
+  text(tag, x, 622, 25, '#ffda59', ink, 5)
+  text(top.name, x, 667, fit(top.name, 48, 467), '#ffffff', ink, 8)
 }
 export function rotateScene(id, skin, t, crew = false) {
   stageLights(640, 351, aqua, t, 1.6)

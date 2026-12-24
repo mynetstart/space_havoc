@@ -353,6 +353,7 @@ const topUp = createTopUp({
   tile,
   toast: (s) => toast(s),
   play: feel,
+  inspect: inspectPack,
   reload(message, success) {
     if (page === 'home' || page === 'shop') show(page)
     toast(message)
@@ -498,7 +499,7 @@ function counters() {
         84,
         openTopUp,
         'chip',
-        fit(short, 31, w - 100 + extra),
+        fit(short, 31, w - 102 + extra),
       ),
       'plus',
     )
@@ -509,7 +510,7 @@ function counters() {
     if (compact.matches && page === 'home')
       b.style.setProperty('--size', fit(short, 52, 133) / 12.8 + 'cqw')
     b.dataset.money = cost < 0 ? 'gems' : 'coins'
-    b.prepend(money(cost, 1), short)
+    b.prepend(money(cost, 1.25), short)
   }
 }
 // The model viewer is local to selection and never sends movement packets.
@@ -723,14 +724,11 @@ function shelves() {
 }
 const decision = document.querySelector('#decision')
 function confirmChoice(question, detail, action, execute, cost) {
-  const [cancel, yes] = decision.querySelectorAll('button')
-  decision.querySelector('h2').textContent = question
-  decision.querySelector('p').textContent = detail
-  cancel.textContent = tr('Cancel')
-  cancel.onclick = () => {
-    feel('back')
-    decision.close()
-  }
+  const { yes, cancel } = dialogHeader(
+    question,
+    detail,
+    cost ? (cost < 0 ? 'diamond' : 'coin') : null,
+  )
   yes.textContent = action
   yes.className = cost ? 'lime' : 'remove'
   if (cost) yes.append(money(cost, 1), amount(cost))
@@ -740,6 +738,89 @@ function confirmChoice(question, detail, action, execute, cost) {
   }
   decision.showModal()
   cancel.focus({ preventScroll: true })
+}
+function dialogHeader(question, detail, asset, accent) {
+  const [cancel, yes] = decision.querySelectorAll('button')
+  yes.disabled = false
+  const emblem = decision.querySelector('header')
+  emblem.replaceChildren()
+  decision.className = asset ? 'illustrated' : ''
+  decision.classList.toggle('identity', asset === 'profile')
+  decision.style.setProperty(
+    '--tint',
+    accent ?? (asset === 'diamond' ? '#39deff' : '#ffce55'),
+  )
+  decision.querySelector('.edit-name').hidden = true
+  if (asset) {
+    const picture = asset === 'profile' ? portrait(user.alien) : new Image()
+    if (asset !== 'profile') picture.src = '/loot/' + asset + '.webp'
+    picture.alt = ''
+    emblem.append(picture)
+  }
+  decision.querySelector('h2').textContent = question
+  decision.querySelector('p').textContent = detail
+  cancel.textContent = tr('Cancel')
+  cancel.onclick = () => {
+    feel('back')
+    decision.close()
+  }
+  return { yes, cancel }
+}
+function inspectPack(asset, title, price, coins) {
+  const { yes, cancel } = dialogHeader(
+    title,
+    price + '  ·  ' + tr('Buying with RM opens soon'),
+    asset,
+    coins ? '#ffce55' : '#39deff',
+  )
+  cancel.textContent = tr('Back')
+  yes.className = 'aqua'
+  yes.textContent = tr('Redeem code')
+  yes.onclick = () => {
+    decision.close()
+    ui.querySelector('.redeem-input')?.focus()
+  }
+  decision.showModal()
+  cancel.focus({ preventScroll: true })
+}
+const validName = (value) => !/[^A-Za-z0-9 _-]/.test(value)
+function editProfile() {
+  const { yes } = dialogHeader(
+    tr('Edit profile'),
+    tr('Player name'),
+    'profile',
+    colors[user.alien],
+  )
+  const area = decision.querySelector('.edit-name')
+  const field = area.querySelector('input'),
+    status = area.querySelector('small')
+  area.hidden = false
+  field.value = user.name
+  field.placeholder = names[user.alien]
+  field.setAttribute('aria-label', tr('Player name'))
+  field.oninput = () => {
+    const ok = validName(field.value)
+    field.setAttribute('aria-invalid', String(!ok))
+    status.textContent = ok
+      ? field.value.length + ' / 12'
+      : tr('Use letters A–Z, numbers, spaces, - or _.')
+    yes.disabled = !ok
+  }
+  field.oninput()
+  field.onkeydown = (e) => {
+    if (e.key === 'Enter' && !e.isComposing) yes.click()
+  }
+  yes.className = 'lime'
+  yes.textContent = tr('Save')
+  yes.onclick = () => {
+    user.name = field.value.trim()
+    save()
+    decision.close()
+    home()
+  }
+  decision.showModal()
+  field.focus({ preventScroll: true })
+  field.select()
 }
 let shopOrigin = 'home'
 let pageMotion
@@ -799,19 +880,37 @@ function show(s) {
       14,
       294,
       84,
-      () => show('settings'),
+      editProfile,
       'profile',
-      fit(playerName(), 32, 150),
+      Math.max(22, fit(playerName(), 33, 139)),
     )
     pilot.style.setProperty('--pilot', colors[user.alien])
     pilot.setAttribute('aria-label', playerName() + ', ' + tr('Edit profile'))
     icon(pilot, 'edit')
     pilot.append(pilot.firstChild)
+    const frame = document.createElement('span')
+    frame.className = 'medallion'
+    frame.append(portrait(user.alien))
+    const handle = document.createElement('span')
+    handle.className = 'handle'
+    handle.append(pilot.firstChild)
+    pilot.prepend(handle)
+    if (
+      user.name &&
+      playerName().toLowerCase() !== names[user.alien].toLowerCase()
+    ) {
+      const nameplate = document.createElement('span')
+      nameplate.className = 'callsign'
+      const species = document.createElement('small')
+      species.textContent = names[user.alien]
+      nameplate.append(handle, species)
+      pilot.prepend(nameplate)
+    }
+    pilot.prepend(frame)
     if (compact.matches) {
-      pilot.prepend(portrait(user.alien))
       pilot.style.setProperty(
         '--size',
-        fit(playerName(), 52, 265) / 12.8 + 'cqw',
+        Math.max(37, fit(playerName(), 52, 255)) / 12.8 + 'cqw',
       )
     }
     icon(
@@ -893,7 +992,7 @@ function show(s) {
       add(623 + i * 251, 539, extras.length > 1 ? 241 : 492),
     )
     const submit = () => {
-      if (/[^A-Za-z0-9 _-]/.test(input.value)) {
+      if (!validName(input.value)) {
         input.setAttribute('aria-invalid', 'true')
         feel('error')
         input.focus()
@@ -1716,9 +1815,6 @@ function draw(time) {
   if (page === 'home') {
     hangar(t, user.alien, user.skin, user.motion)
     runway(user.motion ? t : 0)
-    const x = 68 - side.left
-    oval(x, 56, 40, 40, '#1e1d4f', colors[user.alien], 3)
-    alien(user.alien, x, 61, 0.41, 0, t, true)
   } else if (page === 'settings') {
     title(tr('SETTINGS'))
     const tone = colors[user.alien]
@@ -2007,23 +2103,12 @@ function draw(time) {
   } else if (page === 'battle') {
     renderBattle(t, elapsed)
   } else if (page === 'results') {
-    for (let i = 0; i < 82; i++)
-      star(
-        (i * 137) % 1280,
-        (i * 325 + (user.motion ? t : 0) * 90) % 730,
-        4 + (i % 7),
-        colors[i % 4],
-      )
     title(g.champion === me ? tr('VICTORY!') : tr('MATCH RESULTS'), gold)
     const top = ranking[0]
     const { x: from, w: wide } = standings(),
       end = from + wide,
       left = 318 - side.left * 0.6
-    winner(left, user.motion ? t : 0)
-    podium(left, 520, 0.6, gold)
-    alien(top.alien, left, 372 + wave, 1.3, 1, t)
-    tag(tr('CHAMPION'), left, 218, gold, navyColor, 22)
-    text(top.name, left, 626, fit(top.name, 44, 420), colors[top.alien])
+    winner(left, user.motion ? t : 0, top, user.motion ? t - entered : 1)
     card(from, 114, wide, 458, gold)
     text(tr('Player'), from + 148, 152, 23, '#b8b2f5', null, 0, 'left')
     text('KOs', end - 180, 152, 23, '#b8b2f5', null)
@@ -2054,7 +2139,7 @@ function draw(time) {
       const medal = [gold, '#cfdeff', '#ffaf8a', '#9999bf'][place - 1]
       oval(from + 50, y, 20, 20, medal, navyColor, 2)
       text(place, from + 50, y + 1, 26, navyColor, null)
-      alien(p.alien, from + 102, y + 5, 0.4, 0, t, true)
+      alien(p.alien, from + 108, y + 5, 0.365, 0, t, true)
       const size = fit(p.name, 30, wide - (mine ? 434 : 368))
       text(p.name, from + 148, y + 1, size, '#fff', navyColor, 5, 'left')
       if (mine) {

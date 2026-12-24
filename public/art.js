@@ -1,3 +1,5 @@
+import { loot } from './loot.js'
+import { forceField, footLight } from './field.js'
 import { tr } from './ui-copy.js'
 import { firstRemix, remixes, isRemix } from './discs.js'
 import { drawRemix, remixTrail, flare } from './forge.js'
@@ -260,33 +262,24 @@ export function sky(t, view, home, motion) {
   c.restore()
 }
 export function coin(x, y, s = 1) {
-  at(x, y, s, 0, () => {
-    oval(0, 0, 11, 11, '#cc6717', '#582549', 2)
-    oval(
-      0,
-      -1,
-      10.5,
-      10.5,
-      lin(-11, 21, '#fffeb0', '#ffce22', '#ffab16'),
-      '#ffef9c',
-      1.5,
-    )
-    oval(0, -1, 7.2, 7.2, '#ffa12f', '#dc7214', 1)
-    flare(c, 0, -1, 6.8, '#fff49b', 5, -Math.PI / 2, 0.53)
-    flare(c, -7, -8, 3, '#fff')
-  })
+  if (!loot(c, 'coin', x, y, 27 * s, 27 * s, dropStills))
+    oval(x, y, 11 * s, 11 * s, '#ffc22a')
 }
 export function gem(x, y, s = 1) {
-  at(x, y, s, 0, () => {
-    poly([-12, -3, -6, -9, 6, -9, 12, -3, 0, 10], '#42ffff', '#91faff', 1.5)
-    poly([-12, -3, -6, -9, -5, -3], '#edffff')
-    poly([-12, -3, -5, -3, 0, 10], '#12a6ff')
-    poly([-5, -3, 5, -3, 0, 10], '#31eaff')
-    poly([-6, -9, 6, -9, 5, -3, -5, -3], '#96ffff')
-    poly([6, -9, 12, -3, 5, -3], '#1edefb')
-    poly([5, -3, 12, -3, 0, 10], '#0586fb')
-    flare(c, -5, -5, 4, 'white')
-  })
+  if (!loot(c, 'diamond', x, y, 29 * s, 28 * s, dropStills))
+    poly(
+      [
+        x - 13 * s,
+        y - 3 * s,
+        x,
+        y - 11 * s,
+        x + 13 * s,
+        y - 3 * s,
+        x,
+        y + 11 * s,
+      ],
+      '#36efff',
+    )
 }
 // The three emotes, about 60 units tall at scale 1.
 export function emote(id, x, y, s = 1) {
@@ -1108,8 +1101,10 @@ export function hangar(t, id, skin, motion) {
     [964, 425, right],
     [640, 464, id],
   ]) {
-    oval(x, y, 121, 23, colors[i] + '35', colors[i] + 'c3', 2.6)
-    oval(x, y, 94, 15, '#080b27af')
+    at(x, y, 1, 0, () => {
+      c.scale(2.45, 0.88)
+      footLight(c, 0, 0, colors[i], true, motion ? t + i : 0)
+    })
   }
   for (const d of [-1, 1]) {
     const hue = d < 0 ? '#46feff' : '#ff4bdb'
@@ -1421,27 +1416,17 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
       }
       c.globalAlpha = 1
       if (p.boost && motion) r.after.push({ x: p.x, y: p.y, t })
-      // Ground contact, reflected light and a soft directional shadow.
-      oval(p.x + 12, p.y + 9, 43, 21, '#03051b51')
-      oval(p.x + 6, p.y + 6, 35, 16, '#03051b91')
-      oval(p.x, p.y + 3, 42, 21, '#06092187', col, i === me ? 4 : 2)
-
-      if (i === me && motion && view.catchPulse) {
-        const k = view.catchPulse
-        oval(
-          p.x,
-          p.y - 14,
-          74 - k * 35,
-          39 - k * 19,
-          null,
-          'rgba(164,255,104,' + k + ')',
-          4 * k,
-        )
-      }
-      if (i === focus) {
-        oval(p.x, p.y + 2, 48, 26, null, col + '66', 2)
-        aura(p.x, p.y - 35, 67, col + '53')
-      }
+      const lit = i === focus
+      const fieldTime = motion ? t : 0
+      footLight(
+        c,
+        p.x,
+        p.y,
+        col,
+        lit,
+        fieldTime,
+        i === me && motion ? view.catchPulse : 0,
+      )
       if (p.power || p.boost)
         aura(p.x, p.y - 30, 76, p.power ? '#baff3487' : col + '88')
       if (p.mega) aura(p.x, p.y - 30, 76, pickupInfo.mega.color + '87')
@@ -1470,30 +1455,16 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
           alien(p.alien, 0, 0, size, 0.15, t, false, pose)
         },
       )
-      if (p.shield) {
-        const glow = grad(
-          c.createRadialGradient(p.x, p.y - 35, 16, p.x, p.y - 35, 55),
-          [col + '00', col + '27', col + '88'],
+      if (p.guard || p.shield)
+        forceField(
+          c,
+          p.x,
+          p.y - 55,
+          tilt,
+          fieldTime,
+          p.guard ? '#29deff' : col,
+          !!p.guard,
         )
-        oval(p.x, p.y - 53, 55, 74, glow, '#e6ffff', 2.3)
-      }
-      if (p.guard) {
-        const spin = t * 1.8
-        oval(p.x, p.y - 53, 53, 72, pickupInfo.guard.color + '1f')
-        for (let k = 0; k < 3; k++) {
-          c.beginPath()
-          c.ellipse(
-            p.x,
-            p.y - 53,
-            53,
-            72,
-            0,
-            spin + k * 2.09,
-            spin + k * 2.09 + 1.5,
-          )
-          fill(null, pickupInfo.guard.color, 4)
-        }
-      }
       if (p.emote > 0) {
         const pop = Math.min(1, (2 - p.emote) * 7 + 0.2, p.emote * 6)
         at(p.x + 52, p.y - 118, pop, 0.06 * Math.sin(t * 9), () => {
@@ -1512,8 +1483,15 @@ export function battlefield(g, me, t, elapsed, view, motion, play, focus = me) {
             goldColor,
           )
       if (i === focus) {
-        const y = p.y - 136 + Math.sin(t * 5) * 3
-        poly([p.x - 10, y, p.x + 10, y, p.x, y + 11], col, white, 2)
+        const y =
+          p.y -
+          (p.guard || p.shield ? 161 : 141) +
+          (motion ? Math.sin(t * 5) * 3 : 0)
+        at(p.x, y, 1, 0, () => {
+          poly([-13, -4, 13, -4, 0, 10], col, navy, 3)
+          poly([-10, -3, 10, -3, 0, 1], white)
+          poly([0, 1, 10, -3, 0, 8], '#00074e66')
+        })
         if (g.t < 1 && i === me)
           text(tr('YOU'), p.x, y - 4 - 11 / view.zoom, 22 / view.zoom, white)
       } else if (g.t < 1) {
